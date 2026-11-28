@@ -74,6 +74,13 @@ files: `docs/agents/known-traps.md` § Before editing a ported engine file and
   `pnpm -C <pair>`. `pnpm -C <pair> verify` checks the pair: in a scratch pair
   on 2026-10-10 it failed on that pair's missing `constants_auto_gen.ts`,
   which the main checkout's fork has.
+- **Main commits.** Commit the pair's main half with
+  `pnpm wt:commit <name> <git commit args>`, for example
+  `pnpm wt:commit tab-sort -m "Sort the list"`. Send it as the whole Bash
+  call in plain text: no `cd`, no `-C`, no `; echo`, as § Remove it says
+  for unpair. Only that form runs outside the sandbox, which keeps
+  `.git/worktrees` read-only; `git -C <pair> commit` fails there on its
+  `index.lock`.
 - **Fork commits.** Commit with `git -C <pair>/vendor/tbc-new-fork`, then
   re-pin the pair's lock. § Re-pin after a fork change has the full cycle.
 - **Live tab.** One session at a time runs it. In `.claude/launch.json` and
@@ -118,7 +125,8 @@ The merge into `dev` runs from the main folder, and only when the owner asks
 prints `merged`; then the agent that ran the merge removes it (§ Remove it).
 The owner does not.
 
-1. **Pair folder: commit.** Commit everything on both branches. Done when
+1. **Pair folder: commit.** Commit everything on both branches (§ Work in
+   it says how). Done when
    `git -C <pair> status --porcelain` and
    `git -C <pair>/vendor/tbc-new-fork status --porcelain` print nothing.
 2. **Main folder: merge the fork side.** Skip this when the pair has no fork

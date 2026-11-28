@@ -13,6 +13,7 @@ docs/agents/paired-worktrees.md.
                  [--new-fork-branch] [--build]
     pnpm wt:pair <name> <main-branch> --fork-detached [-b] [--build]
     pnpm wt:unpair <name> [--force]
+    pnpm wt:commit <name> <git commit args...>
 
 The pair goes to `<parent of the main checkout>/tbc-wt/<name>`: outside the
 repo, so the main checkout's git status, eslint and prettier never see it,
@@ -415,15 +416,20 @@ def has_branch(repo: Path, branch: str) -> bool:
     return git_ok(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}")
 
 
-def find_checkouts() -> tuple[Path, Path]:
-    """The main checkout and its fork clone, wherever this script runs from."""
+def find_main() -> Path:
+    """The main checkout, wherever this script runs from."""
     common = git(Path(__file__).resolve().parent, "rev-parse", "--path-format=absolute", "--git-common-dir")
     main = main_from_common_dir(common)
     if main is None:
         raise Refusal(
             f"git's common dir is {common}, not <main checkout>/.git; this script only knows that layout"
         )
-    main_dir = Path(main)
+    return Path(main)
+
+
+def find_checkouts() -> tuple[Path, Path]:
+    """The main checkout and its fork clone, wherever this script runs from."""
+    main_dir = find_main()
     fork = main_dir / FORK_REL
     if not fork.is_dir():
         raise Refusal(f"no fork clone at {fork}; a pair's fork worktree is made from that clone")
@@ -947,9 +953,38 @@ def unpair(args: argparse.Namespace) -> int:
     return 0
 
 
+def commit_in_pair(main_dir: Path, name: str, git_args: list[str]) -> int:
+    """Run `git commit <git_args>` in the pair's main half; git's exit code."""
+    problem = name_problem(name)
+    if problem:
+        raise Refusal(problem)
+    target = main_dir.parent / PAIR_DIR / name
+    if not is_listed(str(target), worktrees(main_dir)):
+        raise Refusal(f"{target} is not a worktree of {main_dir}; make the pair with `pnpm wt:pair`")
+    return subprocess.run(["git", "-C", str(target), "commit", *git_args]).returncode
+
+
+def commit(name: str, git_args: list[str]) -> int:
+    # Exists because the sandbox keeps .git/worktrees read-only and a pair's
+    # commit writes its index.lock there; `pnpm wt:commit *` sent as plain
+    # text is excluded from the sandbox, where `git -C <pair> commit` cannot
+    # be (docs/agents/paired-worktrees.md § Work in it).
+    return commit_in_pair(find_main(), name, git_args)
+
+
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["commit"]:
+        # Not argparse: every argument after the name belongs to git, even
+        # ones argparse would take as its own, like -h.
+        try:
+            return commit(argv[1] if len(argv) > 1 else "", argv[2:])
+        except Refusal as exc:
+            print(f"[wt] refused: {exc}", file=sys.stderr)
+            return 1
     ap = argparse.ArgumentParser(prog="worktree_pair.py", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("commit", help="run git commit in a pair's main half: commit <name> <git commit args...>")
     p = sub.add_parser("pair", help="make a main worktree with its own fork worktree")
     p.add_argument("name")
     p.add_argument("main_branch")

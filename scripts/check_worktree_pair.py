@@ -694,7 +694,84 @@ def check_failing_go_env_refuses_without_a_traceback() -> list[str]:
     return []
 
 
+def check_commit_runs_git_commit_in_a_registered_pair() -> list[str]:
+    """`wt:commit` is the one way a sandboxed agent commits in a pair's main
+    half, so it must reach exactly that worktree, pass git's arguments
+    through untouched, return git's exit code, and refuse a bad name or a
+    folder the main repo never registered (temp repo, real git)."""
+    problems = []
+    with tempfile.TemporaryDirectory() as td:
+        main_dir = Path(td, "main")
+        main_dir.mkdir()
+
+        def git(repo: Path, *args: str) -> str:
+            return subprocess.run(
+                ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True
+            ).stdout.strip()
+
+        git(main_dir, "init", "-q", "-b", "dev")
+        for k, v in (("user.name", "t"), ("user.email", "t@t")):
+            git(main_dir, "config", k, v)
+        git(main_dir, "commit", "-q", "--allow-empty", "-m", "init")
+        pair = Path(td, wp.PAIR_DIR, "p1")
+        git(main_dir, "worktree", "add", "-q", "-b", "feat/p1", str(pair))
+        (pair / "a.txt").write_text("a", encoding="utf-8")
+        git(pair, "add", "a.txt")
+
+        rc = wp.commit_in_pair(main_dir, "p1", ["-q", "-m", "two words"])
+        if rc != 0:
+            problems.append(f"commit in a registered pair gave rc={rc}")
+        subject = git(pair, "log", "-1", "--format=%s")
+        if subject != "two words":
+            problems.append(f"the commit message must pass through as one argument, got {subject!r}")
+        if git(main_dir, "log", "-1", "--format=%s", "dev") != "init":
+            problems.append("the commit must land on the pair's branch, not the main checkout's")
+
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            rc = wp.commit_in_pair(main_dir, "p1", ["-q", "-m", "nothing staged"])
+        if rc != 1:
+            problems.append(f"a git commit with nothing to commit gave rc={rc}; want git's rc=1")
+
+        for name in ("../main", "P1"):
+            try:
+                wp.commit_in_pair(main_dir, name, ["-m", "x"])
+                problems.append(f"name {name!r} must be refused")
+            except wp.Refusal:
+                pass
+
+        Path(td, wp.PAIR_DIR, "stray").mkdir()
+        try:
+            wp.commit_in_pair(main_dir, "stray", ["-m", "x"])
+            problems.append("a folder the main repo has not registered must be refused")
+        except wp.Refusal as exc:
+            if "not a worktree" not in str(exc):
+                problems.append(f"unregistered folder refusal should say so, got {exc}")
+    return problems
+
+
+def check_commit_cli_keeps_git_flags_for_git() -> list[str]:
+    """Every argument after the name goes to git, even ones argparse would
+    read as its own (`-h`, `--amend`)."""
+    seen: list[object] = []
+    real = wp.commit
+    wp.commit = lambda name, git_args: seen.append((name, git_args)) or 7
+    try:
+        rc = wp.main(["commit", "p1", "-h", "--amend", "-m", "a b"])
+    finally:
+        wp.commit = real
+    if rc != 7 or seen != [("p1", ["-h", "--amend", "-m", "a b"])]:
+        return [f"main(commit ...) gave rc={rc}, calls {seen}"]
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        rc = wp.main(["commit"])
+    if rc != 1 or "pair name" not in err.getvalue():
+        return [f"commit with no name gave rc={rc}, stderr {err.getvalue()!r}"]
+    return []
+
+
 CHECKS = (
+    check_commit_runs_git_commit_in_a_registered_pair,
+    check_commit_cli_keeps_git_flags_for_git,
     check_make_env_turns_vcs_stamping_off,
     check_failing_go_env_refuses_without_a_traceback,
     check_name_accepts_a_short_slug,

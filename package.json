@@ -34,6 +34,7 @@
     "sync-wowsims:unit:check": "python scripts/check_sync_wowsims.py",
     "wt:pair": "python scripts/worktree_pair.py pair",
     "wt:unpair": "python scripts/worktree_pair.py unpair",
+    "wt:commit": "python scripts/worktree_pair.py commit",
     "worktree-pair:unit:check": "python scripts/check_worktree_pair.py",
     "wt:cleanup": "python scripts/worktree_cleanup.py",
     "worktree-cleanup:unit:check": "python scripts/check_worktree_cleanup.py",
