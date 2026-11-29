@@ -33,6 +33,14 @@ describe("forkGuard", () => {
     expect(refusal).toContain(OPT_OUT);
   });
 
+  it("says how to move the branch to a pair, and that the opt-out keeps the setup check", () => {
+    const refusal = forkGuard({ forkPresent: false, env: {} });
+    // A branch checked out in this worktree cannot be checked out in a pair.
+    expect(refusal).toContain("`git switch --detach`");
+    expect(refusal).toContain("--fork-detached");
+    expect(refusal).toContain("not the setup check");
+  });
+
   it("lets GitHub Actions run without the fork", () => {
     expect(
       forkGuard({ forkPresent: false, env: { GITHUB_ACTIONS: "true" } })

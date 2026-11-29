@@ -33,9 +33,9 @@
 export const OPT_OUT = "TBC_VERIFY_WITHOUT_FORK";
 
 const PAIR_HINT =
-  "  Tab or fork work: as a worker, stop and report this to whoever sent you; otherwise make a pair with `pnpm wt:pair <name> <main-branch> <fork-branch>` (docs/agents/paired-worktrees.md).";
+  "  As a worker, stop and report this to whoever sent you. Otherwise move the work to a pair: commit it, run `git switch --detach` here (a branch checked out in another folder cannot be used), then `pnpm wt:pair <name> <branch> --fork-detached` (docs/agents/paired-worktrees.md § Make one).";
 
-const OPT_OUT_HINT = `  ${OPT_OUT}=1 still switches these checks off; use it only when you can say why the fork gates do not apply (Git Bash: \`${OPT_OUT}=1 pnpm verify\`; PowerShell: \`$env:${OPT_OUT}='1'; pnpm verify\`). \`git push\` and \`pnpm merge-to-dev\` run verify too.`;
+const OPT_OUT_HINT = `  ${OPT_OUT}=1 switches off these fork checks, not the setup check; use it only when you can say why the fork gates do not apply (bash or Git Bash: \`${OPT_OUT}=1 pnpm verify\`; PowerShell: \`$env:${OPT_OUT}='1'; pnpm verify\`). \`git push\` and \`pnpm merge-to-dev\` run verify too.`;
 
 /** The vendored inputs every checkout needs, and what restores each. */
 export const RESTORES = [

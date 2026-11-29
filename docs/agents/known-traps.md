@@ -76,9 +76,10 @@ collects them and skips them. A green CI run is no evidence for them.
 Locally, `pnpm verify` fails when any of them skips (`skipGuard`,
 `scripts/verify_fork_guard.mjs`) unless `TBC_VERIFY_WITHOUT_FORK=1`, or
 unless the fork is absent and the branch changes no file that needs it
-(verify then prints "changes no file that needs it"; ticket 801). A green
-local verify that printed neither ran them all: its tail line reads
-`gates: N ran, 0 skipped` (ticket 478, item A5).
+(verify then prints "changes no file that needs it"; which files those are:
+`docs/agents/paired-worktrees.md`; ticket 801). A green
+local verify run without the opt-out and without that line ran them all:
+its tail line reads `gates: N ran, 0 skipped` (ticket 478, item A5).
 
 Do not run interactive `pnpm approve-builds`; list each package with a
 build script under `allowBuilds` in `pnpm-workspace.yaml`, `true` to run
