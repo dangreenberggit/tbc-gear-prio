@@ -524,8 +524,8 @@ def main() -> int:
     branch = check_merge_ready.branch_name()
     if branch in ("dev", "main"):
         die(
-            f"refuse to merge from {branch!r} — check out a feature/phase branch, "
-            "or name one: pnpm merge-to-dev <branch>"
+            f"refuse to merge from {branch!r} — name the branch to merge: "
+            "pnpm merge-to-dev <branch>"
         )
 
     dirty = has_changes(ROOT)
@@ -606,7 +606,7 @@ def main() -> int:
     if merge.returncode != 0:
         print(
             "Merge failed. You are on dev with a conflict (or the merge aborted).\n"
-            "Fix up, or: git merge --abort && git checkout " + branch,
+            "Fix up and commit, or run git merge --abort; either way, stay on dev.",
             file=sys.stderr,
         )
         return merge.returncode
