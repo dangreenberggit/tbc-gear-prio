@@ -749,29 +749,178 @@ def check_commit_runs_git_commit_in_a_registered_pair() -> list[str]:
     return problems
 
 
+def make_pair_repo(td: str) -> tuple[Path, Path]:
+    """A main repo with one registered worktree at tbc-wt/p1, staged change
+    ready; returns (main, pair)."""
+    main_dir = Path(td, "main")
+    main_dir.mkdir()
+    subprocess.run(["git", "-C", str(main_dir), "init", "-q", "-b", "dev"], check=True)
+    for k, v in (("user.name", "t"), ("user.email", "t@t")):
+        subprocess.run(["git", "-C", str(main_dir), "config", k, v], check=True)
+    subprocess.run(["git", "-C", str(main_dir), "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+    pair = Path(td, wp.PAIR_DIR, "p1")
+    subprocess.run(
+        ["git", "-C", str(main_dir), "worktree", "add", "-q", "-b", "feat/p1", str(pair)],
+        check=True,
+        capture_output=True,
+    )
+    return main_dir, pair
+
+
+def make_other_repo(path: Path) -> None:
+    path.mkdir(parents=True)
+    subprocess.run(["git", "-C", str(path), "init", "-q"], check=True)
+    for k, v in (("user.name", "t"), ("user.email", "t@t")):
+        subprocess.run(["git", "-C", str(path), "config", k, v], check=True)
+    (path / "o.txt").write_text("o", encoding="utf-8")
+    subprocess.run(["git", "-C", str(path), "add", "o.txt"], check=True)
+
+
+def other_has_commits(path: Path) -> bool:
+    return subprocess.run(["git", "-C", str(path), "rev-parse", "-q", "--verify", "HEAD"],
+                          capture_output=True).returncode == 0
+
+
+def check_commit_refuses_a_pair_that_points_elsewhere() -> list[str]:
+    """is_listed compares strings, so a registered path that is now a
+    symlink, under a symlinked tbc-wt, or whose .git file names another git
+    folder would send the commit to another repo. Each must be refused
+    before git runs."""
+    problems = []
+
+    def expect_refusal(case: str, main_dir: Path, other: Path) -> None:
+        try:
+            with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                rc = wp.commit_in_pair(main_dir, "p1", ["-q", "-m", "x"])
+            problems.append(f"{case}: must be refused, got rc={rc}")
+        except wp.Refusal:
+            pass
+        if other_has_commits(other):
+            problems.append(f"{case}: the commit landed in the other repo")
+
+    with tempfile.TemporaryDirectory() as td:
+        main_dir, pair = make_pair_repo(td)
+        other = Path(td, "other")
+        make_other_repo(other)
+        shutil.rmtree(pair)
+        os.symlink(other, pair, target_is_directory=True)
+        expect_refusal("the pair folder is a symlink", main_dir, other)
+
+    with tempfile.TemporaryDirectory() as td:
+        main_dir, pair = make_pair_repo(td)
+        real_root = Path(td, "elsewhere")
+        Path(td, wp.PAIR_DIR).rename(real_root)
+        os.symlink(real_root, Path(td, wp.PAIR_DIR), target_is_directory=True)
+        other = Path(td, "other")
+        make_other_repo(other)
+        expect_refusal("tbc-wt is a symlink", main_dir, other)
+
+    with tempfile.TemporaryDirectory() as td:
+        main_dir, pair = make_pair_repo(td)
+        other = Path(td, "other")
+        make_other_repo(other)
+        (pair / ".git").write_text(f"gitdir: {other / '.git'}\n", encoding="utf-8")
+        expect_refusal("the pair's .git file names another git folder", main_dir, other)
+
+    with tempfile.TemporaryDirectory() as td:
+        main_dir, pair = make_pair_repo(td)
+        other = Path(td, "other")
+        make_other_repo(other)
+        (pair / ".git").unlink()
+        os.symlink(other / ".git", pair / ".git", target_is_directory=True)
+        expect_refusal("the pair's .git is a symlink to another git folder", main_dir, other)
+    return problems
+
+
+def check_commit_allows_only_listed_flags() -> list[str]:
+    """Pass-through let `-F <file>` commit a file the sandbox hides as the
+    message, and `-n` skip the hook. Only the listed flags pass."""
+    problems = []
+    ok = (
+        ["-m", "a b"],
+        ["-ma b"],
+        ["--message", "x"],
+        ["--message=x"],
+        ["-a", "--all", "--amend", "--no-edit", "--allow-empty", "-q", "--quiet", "-m", "-F"],
+        ["-m", "x", "--", "a.txt", "-F"],
+        ["--amend", "--no-edit"],
+    )
+    for args in ok:
+        problem = wp.commit_args_problem(args)
+        if problem is not None:
+            problems.append(f"{args} must be allowed: {problem}")
+    bad = (
+        (["-F", "/etc/passwd"], "-F"),
+        (["-t", "t.txt"], "-t"),
+        (["--template=t.txt"], "--template=t.txt"),
+        (["--pathspec-from-file=p"], "--pathspec-from-file=p"),
+        (["-n", "-m", "x"], "-n"),
+        (["--no-verify", "-m", "x"], "--no-verify"),
+        (["-m", "x", "a.txt"], "a.txt"),
+        (["-aqm", "x"], "-aqm"),
+        (["-m"], "-m"),
+        (["--message"], "--message"),
+        (["-h"], "-h"),
+    )
+    for args, rejected in bad:
+        problem = wp.commit_args_problem(args) or ""
+        if repr(rejected) not in problem or "--allow-empty" not in problem:
+            problems.append(f"{args} must be refused naming {rejected!r} and the allowed flags, got {problem!r}")
+    with tempfile.TemporaryDirectory() as td:
+        main_dir, pair = make_pair_repo(td)
+        secret = Path(td, "secret.txt")
+        secret.write_text("secret", encoding="utf-8")
+        (pair / "a.txt").write_text("a", encoding="utf-8")
+        subprocess.run(["git", "-C", str(pair), "add", "a.txt"], check=True)
+        try:
+            with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                wp.commit_in_pair(main_dir, "p1", ["-F", str(secret)])
+            problems.append("commit_in_pair must refuse -F before git runs")
+        except wp.Refusal:
+            pass
+        log = subprocess.run(["git", "-C", str(pair), "log", "--format=%s"], capture_output=True, text=True).stdout
+        if "secret" in log:
+            problems.append("-F committed the hidden file as the message")
+    return problems
+
+
 def check_commit_cli_keeps_git_flags_for_git() -> list[str]:
-    """Every argument after the name goes to git, even ones argparse would
-    read as its own (`-h`, `--amend`)."""
+    """Every argument after the name goes to the commit step unchanged, even
+    ones argparse would read as its own; a flag off the allow list, like -h,
+    is refused there with rc=1."""
+    problems = []
     seen: list[object] = []
     real = wp.commit
     wp.commit = lambda name, git_args: seen.append((name, git_args)) or 7
     try:
-        rc = wp.main(["commit", "p1", "-h", "--amend", "-m", "a b"])
+        rc = wp.main(["commit", "p1", "--amend", "--no-edit", "-m", "a b"])
     finally:
         wp.commit = real
-    if rc != 7 or seen != [("p1", ["-h", "--amend", "-m", "a b"])]:
-        return [f"main(commit ...) gave rc={rc}, calls {seen}"]
+    if rc != 7 or seen != [("p1", ["--amend", "--no-edit", "-m", "a b"])]:
+        problems.append(f"main(commit ...) gave rc={rc}, calls {seen}")
+    real_find = wp.find_main
+    wp.find_main = lambda: Path("/nonexistent-main")
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            rc = wp.main(["commit", "p1", "-h", "--amend"])
+    finally:
+        wp.find_main = real_find
+    if rc != 1 or "'-h' is not allowed" not in err.getvalue():
+        problems.append(f"commit p1 -h gave rc={rc}, stderr {err.getvalue()!r}")
     err = io.StringIO()
     with contextlib.redirect_stderr(err):
         rc = wp.main(["commit"])
     if rc != 1 or "pair name" not in err.getvalue():
-        return [f"commit with no name gave rc={rc}, stderr {err.getvalue()!r}"]
-    return []
+        problems.append(f"commit with no name gave rc={rc}, stderr {err.getvalue()!r}")
+    return problems
 
 
 CHECKS = (
     check_commit_runs_git_commit_in_a_registered_pair,
     check_commit_cli_keeps_git_flags_for_git,
+    check_commit_refuses_a_pair_that_points_elsewhere,
+    check_commit_allows_only_listed_flags,
     check_make_env_turns_vcs_stamping_off,
     check_failing_go_env_refuses_without_a_traceback,
     check_name_accepts_a_short_slug,

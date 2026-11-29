@@ -78,9 +78,11 @@ files: `docs/agents/known-traps.md` § Before editing a ported engine file and
   `pnpm wt:commit <name> <git commit args>`, for example
   `pnpm wt:commit tab-sort -m "Sort the list"`. Send it as the whole Bash
   call in plain text: no `cd`, no `-C`, no `; echo`, as § Remove it says
-  for unpair. Only that form runs outside the sandbox, which keeps
-  `.git/worktrees` read-only; `git -C <pair> commit` fails there on its
-  `index.lock`.
+  for unpair. The sandbox keeps `.git/worktrees` read-only, so
+  `git -C <pair> commit` fails on its `index.lock`; only this exact form
+  runs outside it. Allowed flags: `-m`/`--message`, `-a`/`--all`,
+  `--amend`, `--no-edit`, `--allow-empty`, `-q`/`--quiet`, and paths after
+  `--`; the refusal lists them.
 - **Fork commits.** Commit with `git -C <pair>/vendor/tbc-new-fork`, then
   re-pin the pair's lock. § Re-pin after a fork change has the full cycle.
 - **Live tab.** One session at a time runs it. In `.claude/launch.json` and
