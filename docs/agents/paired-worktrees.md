@@ -162,8 +162,8 @@ What step 3 does (full list: `scripts/merge_to_dev.py`, "Named branch"):
   it checks the branch's tip and prints a note saying so.
 
 The live tests of step 3 and their commands are in
-`docs/reviews/feat-merge-to-dev-arg.md` § Live tests. It has not yet
-merged into the real `dev`.
+`docs/reviews/feat-merge-to-dev-arg.md` § Live tests. Real merges into
+`dev` have used it since 2026-11-19 (`chore/344-pr-prep`, `d421134f`).
 
 **When `git merge dev` conflicts in the pair,** step 3 aborts that merge,
 leaves the pair as it was, and stops. For an ordinary conflict, resolve it in
@@ -190,22 +190,28 @@ A branch in a worktree with no fork that did not change the lock gets
 merges it as usual (`python scripts/check_merge_to_dev.py`, the
 `check_fork_pin_refusal_*` checks).
 
-The older route's git steps ran in temp repos on 2026-10-10
-(`docs/reviews/feat-worktree-pair.md`, R1; the `pnpm` commands did not run
-there):
+The older route keeps the main folder on `dev` (`docs/workflow.md`
+§ The loop, step 1): the merge of `dev` and the re-pin happen in the pair.
+Its git steps, and `merge_to_dev.py <main-branch> --no-verify`, ran in
+temp repos with this repo's hooks on 2026-11-29
+(`docs/reviews/chore-main-folder-stays-on-dev.md` § Live tests; the `pnpm`
+commands in step 3 did not run there):
 
-1. **Main folder: remove the pair.** Run `pnpm wt:unpair <name>`. Both
-   branches are kept, and git now lets the main folder check them out.
-2. **Main folder: merge the fork side**, as in step 2 above, if not done.
-3. **Main folder: check out and re-pin.** Run `git checkout <main-branch>`
-   and `git merge dev`. Keep `dev`'s `commit` and both `_comment` sentences,
-   and commit the merge. Then, if the clone's HEAD is not the lock's
-   `commit`, read the lock's `_comment` history, set `commit` to the clone's
-   HEAD, append a dated sentence to `_comment`, run
-   `pnpm sim-implemented-effects:generate` and `pnpm verify`, and commit on
-   the branch.
-4. **Main folder: merge.** Run `pnpm merge-to-dev` with no branch; it merges
-   the branch the folder has checked out.
+1. **Main folder: merge the fork side**, as in step 2 above, if not done.
+2. **Pair folder: merge `dev`.** Run `git -C <pair> merge dev`. The lock's
+   lines conflict: keep `dev`'s `commit` and both `_comment` sentences, and
+   commit the merge in the pair.
+3. **Pair folder: re-pin.** Bring the pair's fork to the merged fork commit
+   from step 1:
+   `git -C <pair>/vendor/tbc-new-fork merge --ff-only <lock-branch>`, where
+   `<lock-branch>` is the fork lock's `branch`. Then read the lock's
+   `_comment` history, set `commit` to the pair fork's HEAD, append a dated
+   sentence to `_comment`, run `pnpm -C <pair> sim-implemented-effects:generate`
+   and `pnpm -C <pair> verify`, and commit on the branch in the pair.
+4. **Main folder, on `dev`: merge.** Run `pnpm merge-to-dev <main-branch>`,
+   as in step 3 above. After step 2, `dev` is an ancestor of the branch, so
+   the fork-pin refusal does not fire. If `dev` gets another new pin first,
+   start again from step 1.
 
 Between the fork-side merge and the merge into `dev`, the fork gates exit 2
 in the main folder while it is on `dev`, because `dev`'s lock still names

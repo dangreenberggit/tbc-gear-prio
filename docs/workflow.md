@@ -26,7 +26,13 @@ because that would need updating every time a tool changes.
 
 ## The loop
 
-1. Branch off `dev`: `feat/<slug>`, or `phase-N/<slug>` for a PLAN.md phase.
+1. **Branch off `dev` in a workspace of its own:** `feat/<slug>`, or
+   `phase-N/<slug>` for a PLAN.md phase. The main folder stays on `dev`.
+   Every session working on `dev` shares that folder, so switching it moves
+   their work onto your branch. Get a workspace from a helper started with
+   its own worktree, or, for fork work, with `pnpm wt:pair`. Merge from the
+   main folder with `pnpm merge-to-dev <branch>`. The git hooks refuse a
+   commit in the main folder on any other branch.
 2. Red → green, one slice at a time (see the `tdd` skill). Commits:
    `~/.claude/AGENTS.md` § Git.
 3. `pnpm verify` before every push. This runs typecheck, lint, format check,
@@ -105,6 +111,7 @@ Cursor adapters. See the global `parallel-phase` skill
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
 | `pnpm verify` before push                                                      | `.githooks/pre-push` refuses the push on failure                                                                                                                   | `git push --no-verify`                                        |
 | No direct commits to `main`                                                    | `.githooks/pre-commit` refuses the commit                                                                                                                          | `git commit --no-verify`                                      |
+| Main folder stays on `dev`                                                     | `.githooks/pre-commit` and `pre-merge-commit` refuse a commit or merge commit in the main checkout on any other branch (`scripts/check_main_folder_guard.py`)      | `git commit --no-verify`; `git merge --no-verify`             |
 | `pnpm verify` pass cache                                                       | `scripts/run_verify.mjs` runs no step and prints `verify: cached -- ...` when a green full run left a stamp for the same inputs (`scripts/verify_cache.mjs`)       | `TBC_VERIFY_FRESH=1 pnpm verify`                              |
 | `pnpm verify` on every push/PR                                                 | GitHub Actions (`.github/workflows/verify.yml`)                                                                                                                    | none — this is the backstop                                   |
 | Purity of `packages/core/src` (no fs/net/`process`/`console` outside `seams/`) | ESLint (`eslint.config.js`), runs inside `pnpm verify`                                                                                                             | none, short of disabling the rule inline                      |
