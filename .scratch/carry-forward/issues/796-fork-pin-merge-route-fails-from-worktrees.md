@@ -1,4 +1,4 @@
-Status: open
+Status: closed
 Type: task
 Origin: merge of feat/620-item-level into dev, 2026-11-05 (dev ce3e49d3 → 6ac75008)
 Blocks: none
@@ -56,3 +56,14 @@ lines 354-364) does not run.
 - The doc names one route for a new fork pin that works when `dev` is
   checked out in another worktree and for pairs under `.scratch/`.
 - The sentence "It has not yet merged into the real `dev`." is gone.
+
+## Closed 2026-11-29
+
+The older route in `docs/agents/paired-worktrees.md` § Land it on dev no
+longer unpairs or checks anything out in the main folder: it merges `dev` and
+re-pins in the pair (`git -C <pair> ...`, so a hand-made pair works too) and
+ends with the named form, `pnpm merge-to-dev <main-branch>`, from the main
+folder on `dev`. The stale "has not yet merged into the real `dev`" sentence
+is gone.
+
+Verified by: docs/reviews/chore-main-folder-stays-on-dev.md (§ Live tests, the older-route temp-repo run ending `merged feat/tab -> dev`)

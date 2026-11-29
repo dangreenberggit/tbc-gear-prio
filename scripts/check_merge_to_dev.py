@@ -643,6 +643,41 @@ def check_an_ignored_review_file_does_not_count() -> list[str]:
         return problems
 
 
+def check_no_branch_run_on_dev_names_the_branch_form() -> list[str]:
+    """The main folder stays on dev (docs/workflow.md § The loop, step 1),
+    so a run with no branch from a folder on dev must point at the named
+    form, not tell the folder to check out a branch."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        s = _Scratch(Path(tmp))
+        rc, out = s.merge_to_dev(s.main)
+        problems = _refused("no-branch run in a folder on dev", rc, out, "pnpm merge-to-dev <branch>")
+        if "check out" in out:
+            problems.append(f"no-branch run on dev tells the folder to check out a branch: {out[-300:]!r}")
+        return problems
+
+
+def check_no_branch_conflict_does_not_send_the_folder_back() -> list[str]:
+    """A no-branch run ends with `git checkout dev`; when its merge then
+    conflicts, the advice must not be to check the branch out again in that
+    folder (docs/workflow.md § The loop, step 1)."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        s = _Scratch(Path(tmp))
+        dev_wt = s.tmp / "dev-wt"
+        s.git(s.main, "switch", "-q", "-c", "feat/c")
+        s.write(s.main, "packages/x.ts", "export const x = 2;\n")
+        s.write(s.main, "docs/reviews/feat-c.md", _EMPTY_REVIEW)
+        s.commit(s.main, "branch side")
+        s.git(s.main, "worktree", "add", "-q", str(dev_wt), "dev")
+        s.write(dev_wt, "packages/x.ts", "export const x = 3;\n")
+        s.commit(dev_wt, "dev side")
+        s.git(s.main, "worktree", "remove", str(dev_wt))
+        rc, out = s.merge_to_dev(s.main)
+        problems = _refused("no-branch run whose merge conflicts", rc, out, "git merge --abort")
+        if "git checkout feat/c" in out:
+            problems.append(f"after a conflict, the advice checks feat/c out again: {out[-300:]!r}")
+        return problems
+
+
 _LOCK = "data/wowsims-fork.lock.json"
 _FORK_PIN_REFUSAL = "pins a new fork commit"
 
@@ -777,6 +812,8 @@ CHECKS = (
     check_a_tag_named_dev_does_not_pick_devs_gate_copy,
     check_a_tag_named_dev_does_not_change_what_is_merged,
     check_an_ignored_review_file_does_not_count,
+    check_no_branch_run_on_dev_names_the_branch_form,
+    check_no_branch_conflict_does_not_send_the_folder_back,
     check_named_merge_runs_only_on_dev,
     check_gate_run_keeps_every_flag,
     check_porcelain_reads_paths_and_rename_sources,
