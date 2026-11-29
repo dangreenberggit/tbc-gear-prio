@@ -119,8 +119,10 @@ out a feature/phase branch, or name one: pnpm merge-to-dev <branch>"` and
 `FAIL: after a conflict, the advice checks feat/c out again:
 "...Fix up, or: git merge --abort && git checkout feat/c"`. Fix
 (`ecd4f206`): "refuse to merge from 'dev' — name the branch to merge: pnpm
-merge-to-dev <branch>" and "Fix up and commit, or run git merge --abort;
-either way, stay on dev."
+merge-to-dev <branch>" and "Fix up, or run git merge --abort; either way,
+stay on dev." (The commit after the review file dropped an "and commit"
+that `ecd4f206` had added: a plain commit of a merge on `dev` is refused
+without `TBC_ALLOW_DEV_MERGE=1`, the hand step ticket 175 objects to.)
 
 **S1. The guard test miscounted failed checks.** `main()` in
 `scripts/check_main_folder_guard.py` printed the number of failure lines as
@@ -157,16 +159,16 @@ after capture is under S1.
 All run in this worktree; `node --version` printed `v22.23.2` with each
 pnpm command.
 
-| Command                                                     | Printed                                                                                                                                    | rc  |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --- |
-| `python scripts/check_main_folder_guard.py` (at `24e30ad2`) | `main-folder guard checks ok (11 checks)`                                                                                                  | 0   |
-| `python scripts/check_merge_to_dev.py` (at `ecd4f206`)      | `merge_to_dev.py checks ok (30 checks)`                                                                                                    | 0   |
-| `python scripts/check_merge_ready.py --self-test`           | `check_merge_ready.py pure logic ok (45 checks)`                                                                                           | 0   |
-| `python scripts/check_gate_git_env.py`                      | `gate git-env checks ok (4 checks)`                                                                                                        | 0   |
-| `node --version; pnpm pointers:check`                       | `pointers: 274 checked, 0 dead, 0 style; ...`                                                                                              | 0   |
-| `node --version; pnpm pointers:selftest` (at `38ae2e7a`)    | `self-test ok (49 tests)`                                                                                                                  | 0   |
-| `node --version; pnpm format:check`                         | `All matched files use Prettier code style!`                                                                                               | 0   |
-| `node --version; pnpm verify`                               | `verify: refused -- vendor/tbc-new-fork is absent, so every fork gate would skip and verify would pass without checking the Upgrades tab.` | 1   |
+| Command                                                                                | Printed                                                                                                                                    | rc  |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --- |
+| `python scripts/check_main_folder_guard.py` (at `24e30ad2`)                            | `main-folder guard checks ok (11 checks)`                                                                                                  | 0   |
+| `python scripts/check_merge_to_dev.py` (at `ecd4f206`, again after the wording change) | `merge_to_dev.py checks ok (30 checks)`                                                                                                    | 0   |
+| `python scripts/check_merge_ready.py --self-test`                                      | `check_merge_ready.py pure logic ok (45 checks)`                                                                                           | 0   |
+| `python scripts/check_gate_git_env.py`                                                 | `gate git-env checks ok (4 checks)`                                                                                                        | 0   |
+| `node --version; pnpm pointers:check`                                                  | `pointers: 274 checked, 0 dead, 0 style; ...`                                                                                              | 0   |
+| `node --version; pnpm pointers:selftest` (at `38ae2e7a`)                               | `self-test ok (49 tests)`                                                                                                                  | 0   |
+| `node --version; pnpm format:check`                                                    | `All matched files use Prettier code style!`                                                                                               | 0   |
+| `node --version; pnpm verify`                                                          | `verify: refused -- vendor/tbc-new-fork is absent, so every fork gate would skip and verify would pass without checking the Upgrades tab.` | 1   |
 
 `pnpm verify` refuses only because this checkout has no fork. It was not
 worked around, and `TBC_VERIFY_WITHOUT_FORK` was not set.
@@ -202,6 +204,13 @@ worked around, and `TBC_VERIFY_WITHOUT_FORK` was not set.
   `d421134f`. That commit is dated 2026-11-19 19:18 and follows `72696a39`
   "Merge branch 'dev' into chore/344-pr-prep". An earlier merge, `c0b41049`
   on 2026-11-18, used a form not checked here.
+- `python scripts/check_merge_ready.py` warns that 6 open tickets name a
+  changed file. Two touch this branch's ground. Ticket 796's first bullet
+  is the older route failing at step 4's `git checkout dev`; the rewritten
+  route uses the named form from the main folder on `dev`, which § Live
+  tests ran (rc 0). Its second bullet (`pnpm wt:unpair` and hand-made pairs)
+  was not checked, so the ticket stays open here. Ticket 175 (no way to
+  finish a conflicted no-branch merge) is unchanged by P1's wording.
 
 ## Disposition
 

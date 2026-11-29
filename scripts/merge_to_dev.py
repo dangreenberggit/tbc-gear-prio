@@ -606,7 +606,7 @@ def main() -> int:
     if merge.returncode != 0:
         print(
             "Merge failed. You are on dev with a conflict (or the merge aborted).\n"
-            "Fix up and commit, or run git merge --abort; either way, stay on dev.",
+            "Fix up, or run git merge --abort; either way, stay on dev.",
             file=sys.stderr,
         )
         return merge.returncode
