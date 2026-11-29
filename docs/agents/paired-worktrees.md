@@ -198,9 +198,11 @@ temp repos with this repo's hooks on 2026-11-29
 commands in step 3 did not run there):
 
 1. **Main folder: merge the fork side**, as in step 2 above, if not done.
-2. **Pair folder: merge `dev`.** Run `git -C <pair> merge dev`. The lock's
-   lines conflict: keep `dev`'s `commit` and both `_comment` sentences, and
-   commit the merge in the pair.
+   Here that merge is usually not a fast-forward. Done when it succeeds; its
+   HEAD is the commit step 3 pins.
+2. **Pair folder: merge `dev`.** Run `git -C <pair> merge dev`. If the
+   lock's lines conflict, keep `dev`'s `commit` and both `_comment`
+   sentences. Commit the merge in the pair.
 3. **Pair folder: re-pin.** Bring the pair's fork to the merged fork commit
    from step 1:
    `git -C <pair>/vendor/tbc-new-fork merge --ff-only <lock-branch>`, where
