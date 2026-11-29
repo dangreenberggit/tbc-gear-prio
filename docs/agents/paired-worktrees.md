@@ -9,11 +9,19 @@ fork and that pair's lock. No script needs an edit.
 Edit the fork or check out a fork branch only in a pair, so the main
 checkout's clone stays on the fork lock's `branch` for "Main folder: merge
 the fork side" below. Work
-that never reads the fork can use a plain worktree, and runs `pnpm verify`
-with `TBC_VERIFY_WITHOUT_FORK=1` after `pnpm run sync:wowsims:restore` and
-`pnpm run sync:atlasloot:restore`, as CI does. Without the two restores, the tests that
-read `vendor/wowsims` fail: on 2026-10-10, `pnpm verify` with the opt-out in
-a plain worktree with no `vendor/` reported "vitest failures (16)".
+that never reads the fork can use a plain worktree, such as a T3 worktree.
+Set one up once with `pnpm install --frozen-lockfile`, then
+`pnpm run sync:wowsims:restore` and `pnpm run sync:atlasloot:restore`, as CI
+does. Until then `pnpm verify` refuses and names each command still to run,
+and a commit without `node_modules` is refused with the install command.
+
+In a plain worktree, `pnpm verify` needs no fork when the branch changes
+only Markdown outside `docs/fork-provenance/` and files under `.claude/`,
+`.agents/` or `.scratch/` (`needsFork` in `scripts/verify_fork_guard.mjs`).
+It prints "changes no file that needs it", and the fork gates skip. For any
+other change it refuses and lists the files that need the fork: move the
+work to a pair. `git push` and `pnpm merge-to-dev <branch>` run the same
+verify, so neither needs anything more.
 
 ## Make one
 

@@ -47,11 +47,13 @@ checked out, such as the main folder while <branch> sits in a pair):
 instead of refusing, and merges nothing.
 
 Why the gates run in the branch's worktree, not in a temporary worktree at
-the merge result: a plain `git worktree add` has no vendor/ fork, no
-node_modules and no wowsims copies, so verify cannot run there. Providing
-them takes what `pnpm wt:pair` does: a fork worktree, an install and the
-fork's proto build. The branch's worktree already has them, and step 2
-makes its tip's tree the merge result.
+the merge result: a fresh `git worktree add` has no vendor/ fork, no
+node_modules and no wowsims or atlasloot copies, so verify cannot run there.
+Providing them takes what `pnpm wt:pair` does: a fork worktree, an install
+and the fork's proto build. The branch's worktree has been set up for its
+own work, and step 2 makes its tip's tree the merge result. A plain
+worktree's verify refuses until it is installed and restored, and refuses
+a change that needs the fork (docs/agents/paired-worktrees.md; ticket 801).
 
 Which copy of the gate code runs: the named form is dev's copy of this
 script, so a branch cannot edit away its call to dev's merge-ready check.
