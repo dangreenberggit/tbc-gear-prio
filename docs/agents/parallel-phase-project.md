@@ -24,9 +24,9 @@ already enforces the review's `## Disposition` table when
 **A slice that reads or edits the fork (`vendor/tbc-new-fork`):** make
 a pair instead of the plain worktree:
 `pnpm wt:pair ${SLICE} "${FEATURE}-${SLICE}" "${FEATURE}-${SLICE}" -b --base "${BASE}" --new-fork-branch`
-(`${SLICE}` at most 23 characters). A plain worktree has no `vendor/`,
-so `pnpm verify` refuses it unless `TBC_VERIFY_WITHOUT_FORK=1` (steps:
-`docs/agents/paired-worktrees.md`). The pair is installed when the
+(`${SLICE}` at most 23 characters). A plain worktree has no fork, so
+`pnpm verify` there refuses any change that needs one; which changes do
+not, and how to set up a plain worktree: `docs/agents/paired-worktrees.md`. The pair is installed when the
 command prints `pair ready`; its folder is on the `main` line of that
 output. Before the merge, follow `docs/agents/paired-worktrees.md` § Land
 it on dev, steps 2-4, with `${FEATURE}` in place of `dev`, so the slice's

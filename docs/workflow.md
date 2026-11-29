@@ -252,7 +252,7 @@ must stay reorganisable without touching a test.
 `.github/workflows/verify.yml` runs `pnpm install --frozen-lockfile`, then
 `pnpm run sync:wowsims:restore` (fetches gitignored `vendor/wowsims/` from
 `data/wowsims.lock.json` over HTTPS — still **no secrets and no native
-binary**), then `pnpm run verify` on every push and on PRs into `dev`/`main`.
+binary**) and `pnpm run sync:atlasloot:restore`, then `pnpm run verify` on every push and on PRs into `dev`/`main`.
 Green CI is the standing proof that the recorded-fixture path still works.
 
 ## Pre-merge review, in more detail

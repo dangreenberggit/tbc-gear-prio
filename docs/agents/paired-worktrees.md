@@ -4,16 +4,30 @@ A **pair** is a main-repo worktree that has its own fork worktree at
 `vendor/tbc-new-fork`. `pnpm wt:pair` makes one and `pnpm wt:unpair` removes
 it (`scripts/worktree_pair.py`). Every gate finds the fork as
 `<checkout>/vendor/tbc-new-fork`, so in a pair each gate reads that pair's
-fork and that pair's lock. No script needs an edit.
+fork and that pair's lock, with no change to the gates.
 
 Edit the fork or check out a fork branch only in a pair, so the main
 checkout's clone stays on the fork lock's `branch` for "Main folder: merge
-the fork side" below. Work
-that never reads the fork can use a plain worktree, and runs `pnpm verify`
-with `TBC_VERIFY_WITHOUT_FORK=1` after `pnpm run sync:wowsims:restore` and
-`pnpm run sync:atlasloot:restore`, as CI does. Without the two restores, the tests that
-read `vendor/wowsims` fail: on 2026-10-10, `pnpm verify` with the opt-out in
-a plain worktree with no `vendor/` reported "vitest failures (16)".
+the fork side" below.
+
+A plain worktree, such as a T3 worktree, has no fork. It suits a branch
+that changes only Markdown outside `docs/fork-provenance/` and files under
+`.claude/`, `.agents/` or `.scratch/` (`needsFork` in
+`scripts/verify_fork_guard.mjs`). For such a branch, `pnpm verify` prints
+"changes no file that needs it" and lets the fork gates skip; `git push` and
+`pnpm merge-to-dev <branch>` run the same verify, so neither needs anything
+more. For a branch that changes any other file, verify refuses and lists
+those files. A worker then stops and reports this to whoever sent it.
+Otherwise move the work to a pair: commit it, run `git switch --detach` in
+the plain worktree (a branch checked out in another folder cannot be used),
+then make the pair with `<branch>` and `--fork-detached` as § Make one says.
+
+Set up a plain worktree once with `pnpm install --frozen-lockfile`, then
+`pnpm run sync:wowsims:restore` and `pnpm run sync:atlasloot:restore`, as CI
+does. Until then `pnpm verify` refuses and names each restore still to run
+(pnpm 12 installs `node_modules` by itself before it runs `pnpm verify`), and
+a commit without `node_modules` is refused with the install command, because
+the git hook runs without pnpm.
 
 ## Make one
 

@@ -11,7 +11,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { forkGuard, OPT_OUT, skipGuard } from "./verify_fork_guard.mjs";
+import {
+  forkFreeChange,
+  forkGuard,
+  needsFork,
+  OPT_OUT,
+  setupGuard,
+  skipGuard,
+} from "./verify_fork_guard.mjs";
 
 const SCRIPTS = dirname(fileURLToPath(import.meta.url));
 
@@ -24,6 +31,14 @@ describe("forkGuard", () => {
     const refusal = forkGuard({ forkPresent: false, env: {} });
     expect(refusal).toContain("pnpm wt:pair");
     expect(refusal).toContain(OPT_OUT);
+  });
+
+  it("says how to move the branch to a pair, and that the opt-out keeps the setup check", () => {
+    const refusal = forkGuard({ forkPresent: false, env: {} });
+    // A branch checked out in this worktree cannot be checked out in a pair.
+    expect(refusal).toContain("`git switch --detach`");
+    expect(refusal).toContain("--fork-detached");
+    expect(refusal).toContain("not the setup check");
   });
 
   it("lets GitHub Actions run without the fork", () => {
@@ -48,6 +63,109 @@ describe("forkGuard", () => {
     expect(
       forkGuard({ forkPresent: false, env: { [OPT_OUT]: "0" } })
     ).not.toBeNull();
+  });
+});
+
+describe("needsFork", () => {
+  it("says docs and agent tooling need no fork", () => {
+    for (const path of [
+      "AGENTS.md",
+      "docs/workflow.md",
+      "docs/reviews/fix-801.md",
+      "packages/core/README.md",
+      ".claude/skills/tdd/SKILL.md",
+      ".claude/settings.json",
+      ".agents/reviews/domain.md",
+      ".scratch/carry-forward/issues/801-x.md",
+    ]) {
+      expect(needsFork(path), path).toBe(false);
+    }
+  });
+
+  it("says the provenance records, code, data and config need the fork", () => {
+    for (const path of [
+      "docs/fork-provenance/engine.md",
+      "docs/fork-provenance/data.md",
+      "scripts/run_verify.mjs",
+      "scripts/merge_to_dev.py",
+      "packages/core/src/rank.ts",
+      "data/wowsims-fork.lock.json",
+      "package.json",
+      ".githooks/pre-commit",
+    ]) {
+      expect(needsFork(path), path).toBe(true);
+    }
+  });
+});
+
+describe("forkFreeChange", () => {
+  it("is true for a change made only of files that need no fork", () => {
+    expect(forkFreeChange(["docs/a.md", ".claude/x.json"])).toBe(true);
+  });
+
+  it("is false when one file needs the fork", () => {
+    expect(forkFreeChange(["docs/a.md", "scripts/x.py"])).toBe(false);
+  });
+
+  it("fails closed on an empty or unknown change", () => {
+    expect(forkFreeChange([])).toBe(false);
+    expect(forkFreeChange(null)).toBe(false);
+  });
+});
+
+describe("forkGuard without the fork", () => {
+  it("lets a branch that changes only docs and tooling run", () => {
+    expect(
+      forkGuard({ forkPresent: false, env: {}, changedPaths: ["docs/a.md"] })
+    ).toBeNull();
+  });
+
+  it("names the files that need the fork, and not the others", () => {
+    const refusal = forkGuard({
+      forkPresent: false,
+      env: {},
+      changedPaths: ["docs/a.md", "scripts/x.py"],
+    });
+    expect(refusal).toContain("scripts/x.py");
+    expect(refusal).not.toContain("docs/a.md");
+    expect(refusal).toContain("pnpm wt:pair");
+  });
+
+  it("says why when the change could not be listed", () => {
+    const refusal = forkGuard({
+      forkPresent: false,
+      env: {},
+      changedPaths: null,
+      changeError: "no local dev branch",
+    });
+    expect(refusal).toContain("no local dev branch");
+    expect(refusal).toContain("pnpm wt:pair");
+  });
+});
+
+describe("setupGuard", () => {
+  it("passes a checkout with node_modules and every vendored file", () => {
+    expect(setupGuard({ nodeModules: true, missingVendor: [] })).toBeNull();
+  });
+
+  it("names pnpm install when node_modules is missing", () => {
+    const refusal = setupGuard({ nodeModules: false, missingVendor: [] });
+    expect(refusal).toContain("pnpm install --frozen-lockfile");
+    expect(refusal).not.toContain("restore");
+  });
+
+  it("names the restore for each vendored folder with a missing file", () => {
+    const refusal = setupGuard({
+      nodeModules: true,
+      missingVendor: [
+        "vendor/wowsims/db.json",
+        "vendor/atlasloot/data-tbc.lua",
+      ],
+    });
+    expect(refusal).toContain("vendor/wowsims/db.json");
+    expect(refusal).toContain("pnpm run sync:wowsims:restore");
+    expect(refusal).toContain("pnpm run sync:atlasloot:restore");
+    expect(refusal).not.toContain("pnpm install");
   });
 });
 
@@ -79,6 +197,17 @@ describe("skipGuard", () => {
     expect(skipGuard({ ...skips, env: { GITHUB_ACTIONS: "true" } })).toBeNull();
     expect(skipGuard({ ...skips, env: { [OPT_OUT]: "1" } })).toBeNull();
   });
+
+  it("lets a run that forkGuard allowed without the fork skip", () => {
+    expect(
+      skipGuard({
+        pythonSkipCount: 1,
+        vitestSkipCount: 2,
+        env: {},
+        withoutFork: true,
+      })
+    ).toBeNull();
+  });
 });
 
 // The unit tests above pass even if run_verify.mjs never calls the guards.
@@ -108,7 +237,56 @@ function installFakeVitest(root) {
   );
 }
 
-function runDriver({ withFork, step, steps, env: extraEnv = {} }) {
+// What `pnpm install` and the two restores leave behind. The setup guard
+// checks these before any step, so every case gets them unless it says not.
+const SETUP = {
+  "node_modules/.modules.yaml": "",
+  "data/wowsims.lock.json": JSON.stringify({ files: { "db.json": {} } }),
+  "vendor/wowsims/db.json": "{}",
+  "data/atlasloot.lock.json": JSON.stringify({
+    files: { "data-tbc.lua": {} },
+  }),
+  "vendor/atlasloot/data-tbc.lua": "",
+};
+
+function write(root, rel, text) {
+  mkdirSync(dirname(join(root, rel)), { recursive: true });
+  writeFileSync(join(root, rel), text);
+}
+
+function git(root, ...args) {
+  const r = spawnSync(
+    "git",
+    ["-c", "user.name=t", "-c", "user.email=t@t", ...args],
+    { cwd: root, encoding: "utf8" }
+  );
+  if (r.status !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
+  return r.stdout;
+}
+
+/**
+ * @param {{
+ *   withFork: boolean,
+ *   step?: string,
+ *   steps?: "test",
+ *   env?: Record<string, string>,
+ *   omit?: string[],          // SETUP paths to leave out
+ *   branchChanges?: string[], // when set: a git repo whose branch changes these
+ *   uncommitted?: string[],   // untracked files left in that repo
+ * }} opts
+ */
+function runDriver({
+  withFork,
+  step,
+  steps,
+  env: extraEnv = {},
+  omit = [],
+  branchChanges,
+  uncommitted = [],
+  emptyUntracked = [],
+  baseFiles = {},
+  branchMoves = [],
+}) {
   const root = mkdtempSync(join(tmpdir(), "tbc-fork-guard-"));
   try {
     mkdirSync(join(root, "scripts"));
@@ -119,6 +297,9 @@ function runDriver({ withFork, step, steps, env: extraEnv = {} }) {
       "verify_summary.mjs",
     ]) {
       copyFileSync(join(SCRIPTS, f), join(root, "scripts", f));
+    }
+    for (const [rel, text] of Object.entries(SETUP)) {
+      if (!omit.includes(rel)) write(root, rel, text);
     }
     if (withFork)
       mkdirSync(join(root, "vendor", "tbc-new-fork"), { recursive: true });
@@ -133,6 +314,24 @@ function runDriver({ withFork, step, steps, env: extraEnv = {} }) {
             : { "verify:steps": "pnpm run stub", stub: step },
       })
     );
+    if (branchChanges) {
+      write(root, ".gitignore", "node_modules/\nvendor/\nstep-ran.txt\n");
+      for (const [rel, text] of Object.entries(baseFiles))
+        write(root, rel, text);
+      git(root, "init", "-q", "-b", "dev");
+      git(root, "add", "-A");
+      git(root, "commit", "-q", "-m", "base");
+      git(root, "switch", "-q", "-c", "topic");
+      for (const rel of branchChanges) write(root, rel, `changed ${rel}\n`);
+      for (const [from, to] of branchMoves) {
+        mkdirSync(dirname(join(root, to)), { recursive: true });
+        git(root, "mv", from, to);
+      }
+      git(root, "add", "-A");
+      git(root, "commit", "-q", "-m", "change");
+      for (const rel of uncommitted) write(root, rel, `new ${rel}\n`);
+      for (const rel of emptyUntracked) write(root, rel, "");
+    }
     // GitHub's runner sets both GITHUB_ACTIONS and CI; clear them so each
     // case tests the path it names, not the runner's (ticket 883).
     const env = { ...process.env };
@@ -217,5 +416,91 @@ describe("run_verify.mjs", () => {
     );
     expect(result.stepRan).toBe(true);
     expect(result.status).toBe(0);
+  });
+
+  it("runs a docs-only branch without the fork, and lets its fork gates skip", () => {
+    const result = runDriver({
+      withFork: false,
+      step: SKIPPING_STEP,
+      branchChanges: ["docs/a.md", ".claude/skills/x/SKILL.md"],
+    });
+    expect(result.stdout).toContain("changes no file that needs it");
+    expect(result.status).toBe(0);
+  });
+
+  it("refuses a branch that changes code without the fork, naming the file", () => {
+    const result = runDriver({
+      withFork: false,
+      step: MARK_STEP,
+      branchChanges: ["docs/a.md", "packages/core/src/x.ts"],
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("packages/core/src/x.ts");
+    expect(result.stderr).toContain("pnpm wt:pair");
+    expect(result.stepRan).toBe(false);
+  });
+
+  it("counts an untracked file as part of the change", () => {
+    const result = runDriver({
+      withFork: false,
+      step: MARK_STEP,
+      branchChanges: ["docs/a.md"],
+      uncommitted: ["scripts/new_gate.py"],
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("scripts/new_gate.py");
+  });
+
+  it("counts an uncommitted edit to a tracked code file as part of the change", () => {
+    const result = runDriver({
+      withFork: false,
+      step: MARK_STEP,
+      baseFiles: { "scripts/check_y.py": "print('y')\n" },
+      branchChanges: ["docs/a.md"],
+      uncommitted: ["scripts/check_y.py"],
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("scripts/check_y.py");
+  });
+
+  it("counts a code file renamed to Markdown as a change to the code file", () => {
+    const result = runDriver({
+      withFork: false,
+      step: MARK_STEP,
+      baseFiles: { "scripts/check_x.py": "print('a gate the fork runs')\n" },
+      branchChanges: [],
+      branchMoves: [["scripts/check_x.py", "docs/check_x.md"]],
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("scripts/check_x.py");
+    expect(result.stepRan).toBe(false);
+  });
+
+  it("ignores empty untracked files, like the sandbox's dotfile stubs", () => {
+    const result = runDriver({
+      withFork: false,
+      step: MARK_STEP,
+      branchChanges: ["docs/a.md"],
+      emptyUntracked: [".bashrc", ".mcp.json"],
+    });
+    expect(result.stdout).toContain("changes no file that needs it");
+    expect(result.status).toBe(0);
+  });
+
+  it("names each missing setup command before any step runs", () => {
+    const result = runDriver({
+      withFork: true,
+      step: MARK_STEP,
+      omit: [
+        "node_modules/.modules.yaml",
+        "vendor/wowsims/db.json",
+        "vendor/atlasloot/data-tbc.lua",
+      ],
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("pnpm install --frozen-lockfile");
+    expect(result.stderr).toContain("pnpm run sync:wowsims:restore");
+    expect(result.stderr).toContain("pnpm run sync:atlasloot:restore");
+    expect(result.stepRan).toBe(false);
   });
 });

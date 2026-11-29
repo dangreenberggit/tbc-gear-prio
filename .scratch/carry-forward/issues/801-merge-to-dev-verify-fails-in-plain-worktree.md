@@ -1,4 +1,4 @@
-Status: open
+Status: closed
 Type: process
 Origin: merge attempt of `chore/fix-rule-review-bar` (worktree `.scratch/wt-fix-rule`, main checkout), 2026-11-05
 Blocks: none
@@ -52,3 +52,24 @@ following the docs gets one where `pnpm merge-to-dev <branch>` either
 passes verify or stops at once with a message that names the missing
 setup and the command that provides it. Changes to `AGENTS.md` or skill
 files need the owner's approval of the exact text first.
+
+## Resolution (2026-11-29)
+
+Fixed on `fix/801-plain-worktree-merge`. Without the fork, `pnpm verify`
+now runs a branch whose change against dev is only fork-free files
+(Markdown outside `docs/fork-provenance/`, or anything under `.claude/`,
+`.agents/`, `.scratch/`; `needsFork` in `scripts/verify_fork_guard.mjs`)
+and lets the fork gates skip. Any other change is refused with the files
+listed and the steps to move the work to a pair. Before any step, verify
+names each missing setup command (`pnpm install --frozen-lockfile`,
+`pnpm run sync:wowsims:restore`, `pnpm run sync:atlasloot:restore`). The
+pre-commit hook refuses a commit with no `node_modules` and names the
+install, which was the lint-staged "prettier ENOENT" on the 2026-11-29
+merge. `docs/agents/paired-worktrees.md` gives the one-time setup.
+
+Done-when check: a fresh agent given only the new docs set up a plain
+worktree, committed a tooling-only change and ran
+`pnpm merge-to-dev --check-only docs-trial` with rc=0 and no environment
+variable; the same job on the old docs needed `TBC_VERIFY_WITHOUT_FORK=1`.
+
+Verified by: docs/reviews/fix-801-plain-worktree-merge.md
