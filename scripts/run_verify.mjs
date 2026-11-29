@@ -8,8 +8,10 @@
  * / a "skipped" assertion) when it's absent. A CI run that tested none of the
  * ported engine emitted the same green tick as a full local run — nothing
  * counted the difference. This script is that count. Outside CI, an absent
- * fork is refused before any step runs, and any skip fails the run
- * (verify_fork_guard.mjs).
+ * fork is refused before any step runs unless the branch changes only files
+ * no fork gate reads, and any skip fails a run that needed the fork
+ * (verify_fork_guard.mjs). A checkout missing `pnpm install` or a vendor
+ * restore is refused first, naming the command.
  *
  * Deliberately step-generic: it reads the step list out of package.json's own
  * `verify` script rather than hardcoding which steps are fork-gated, and
@@ -26,9 +28,10 @@
  * 876). TBC_VERIFY_FRESH=1 runs every step regardless.
  */
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   existsSync,
+  lstatSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -39,7 +42,14 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { verifyWithCache } from "./verify_cache.mjs";
-import { forkGuard, skipGuard } from "./verify_fork_guard.mjs";
+import {
+  forkFreeChange,
+  forkGuard,
+  isExempt,
+  RESTORES,
+  setupGuard,
+  skipGuard,
+} from "./verify_fork_guard.mjs";
 import {
   extractPythonSkips,
   extractVitestSkips,
@@ -119,34 +129,114 @@ function run(command, args, { stream = false } = {}) {
 }
 
 async function main() {
+  const setupRefusal = setupGuard(setupState());
+
   // Same test as the gates' `FORK_ROOT.is_dir()` (scripts/_fork_gate.py).
-  const refusal = forkGuard({
-    forkPresent:
-      statSync(join(ROOT, "vendor", "tbc-new-fork"), {
-        throwIfNoEntry: false,
-      })?.isDirectory() === true,
+  const forkPresent =
+    statSync(join(ROOT, "vendor", "tbc-new-fork"), {
+      throwIfNoEntry: false,
+    })?.isDirectory() === true;
+  // Listed only when it decides something: no fork, and no CI or opt-out.
+  const change =
+    forkPresent || isExempt(process.env) ? { paths: null } : branchChange();
+  const forkRefusal = forkGuard({
+    forkPresent,
     env: process.env,
+    changedPaths: change.paths,
+    changeError: change.error,
   });
-  if (refusal) {
-    console.error(refusal);
+
+  const refusals = [setupRefusal, forkRefusal].filter(Boolean);
+  if (refusals.length > 0) {
+    console.error(refusals.join("\n\n"));
     process.exitCode = 1;
     return;
+  }
+
+  const withoutFork =
+    !forkPresent && !isExempt(process.env) && forkFreeChange(change.paths);
+  if (withoutFork) {
+    console.log(
+      `verify: vendor/tbc-new-fork is absent, and this branch changes no file that needs it (${change.paths.length} changed, all Markdown outside docs/fork-provenance/ or under .claude/, .agents/, .scratch/); the fork gates may skip.`
+    );
   }
 
   process.exitCode = await verifyWithCache({
     root: ROOT,
     env: process.env,
-    runFull: runSteps,
+    runFull: () => runSteps({ withoutFork }),
   });
+}
+
+/**
+ * What `pnpm install` and the vendor restores leave behind.
+ *
+ * @returns {{nodeModules: boolean, missingVendor: string[]}}
+ */
+function setupState() {
+  const missingVendor = [];
+  for (const { dir, lock } of RESTORES) {
+    const files = JSON.parse(readFileSync(join(ROOT, lock), "utf8")).files;
+    for (const name of Object.keys(files)) {
+      if (!existsSync(join(ROOT, dir, name)))
+        missingVendor.push(`${dir}/${name}`);
+    }
+  }
+  return {
+    // pnpm writes this last, so a half-finished install lacks it.
+    nodeModules: existsSync(join(ROOT, "node_modules", ".modules.yaml")),
+    missingVendor,
+  };
+}
+
+/**
+ * The paths this checkout changes against the local dev branch: commits
+ * since the merge base, uncommitted edits, and untracked files.
+ *
+ * Untracked files that are not regular or are empty are left out: the agent
+ * sandbox drops character devices and empty files into the checkout
+ * (`.bashrc`, `.mcp.json`; scripts/check_merge_ready.py SANDBOX_STUBS), and
+ * they hold no work.
+ *
+ * @returns {{paths: string[] | null, error?: string}} null paths on any git
+ *   failure, which forkGuard treats as needing the fork
+ */
+function branchChange() {
+  const git = (...args) => {
+    const r = spawnSync("git", args, { cwd: ROOT, encoding: "utf8" });
+    if (r.error) throw r.error;
+    if (r.status !== 0) {
+      throw new Error(`git ${args.join(" ")}: ${r.stderr.trim()}`);
+    }
+    return r.stdout;
+  };
+  const split = (out) => out.split("\0").filter((p) => p.length > 0);
+  try {
+    const base = git("merge-base", "HEAD", "refs/heads/dev").trim();
+    const changed = split(
+      git("diff", "--name-only", "--no-renames", "-z", base)
+    );
+    const untracked = split(
+      git("ls-files", "--others", "--exclude-standard", "-z")
+    ).filter((p) => {
+      const st = lstatSync(join(ROOT, p), { throwIfNoEntry: false });
+      return st?.isFile() === true && st.size > 0;
+    });
+    return { paths: [...new Set([...changed, ...untracked])] };
+  } catch (err) {
+    return { paths: null, error: String(err.message ?? err) };
+  }
 }
 
 /**
  * Runs every step and prints the summary.
  *
+ * @param {{withoutFork: boolean}} opts `withoutFork`: the fork is absent
+ *   and the change needs none, so fork-gate skips do not fail the run
  * @returns {Promise<{code: number, ran: number, skipped: number}>} the exit
  *   code, and the gate counts the summary line printed (0 when a step failed)
  */
-async function runSteps() {
+async function runSteps({ withoutFork }) {
   const steps = verifySteps();
   const pythonSkips = [];
   let stepsRan = 0;
@@ -244,6 +334,7 @@ async function runSteps() {
       pythonSkipCount: pythonSkips.length,
       vitestSkipCount: vitestSkips.skipped,
       env: process.env,
+      withoutFork,
     });
     if (skipFailure) {
       console.error(`\n${skipFailure}`);

@@ -62,6 +62,14 @@ function runVerifyOn(fixture) {
     }
     mkdirSync(join(root, "vendor", "tbc-new-fork"), { recursive: true });
     symlinkSync(join(SCRIPTS, "..", "node_modules"), modules, "junction");
+    // Empty vendor locks, so run_verify's setup guard has nothing to restore.
+    mkdirSync(join(root, "data"));
+    for (const lock of ["wowsims", "atlasloot"]) {
+      writeFileSync(
+        join(root, "data", `${lock}.lock.json`),
+        JSON.stringify({ files: {} })
+      );
+    }
     writeFileSync(join(root, "hook.test.mjs"), fixture);
     writeFileSync(
       join(root, "package.json"),
