@@ -8,6 +8,8 @@ if [ "$branch" = "main" ]; then
   exit 1
 fi
 
+. "$(dirname "$0")/main-folder-guard.sh"
+
 # Merges into dev must go through `pnpm merge-to-dev` (sets TBC_ALLOW_DEV_MERGE=1).
 # Direct commits on dev (tiny workflow fixes) are still allowed.
 merge_head=$(git rev-parse --git-path MERGE_HEAD 2>/dev/null)
