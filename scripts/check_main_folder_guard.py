@@ -208,18 +208,21 @@ def main() -> int:
     for k in [k for k in os.environ if k.startswith("GIT_") and not k.startswith("GIT_CONFIG")]:
         del os.environ[k]
     problems: list[str] = []
+    failed = 0
     for check in CHECKS:
         with tempfile.TemporaryDirectory() as td:
             try:
-                problems += check(Repo(Path(td)))
+                found = check(Repo(Path(td)))
             except RuntimeError as e:
-                problems.append(f"{check.__name__}: {e}")
+                found = [f"{check.__name__}: {e}"]
+        problems += found
+        failed += bool(found)
     if not problems:
         print(f"main-folder guard checks ok ({len(CHECKS)} checks)")
         return 0
     for p in problems:
         print(f"  FAIL: {p}")
-    print(f"main-folder guard: {len(problems)} of {len(CHECKS)} checks failed")
+    print(f"main-folder guard: {failed} of {len(CHECKS)} checks failed")
     return 1
 
 
