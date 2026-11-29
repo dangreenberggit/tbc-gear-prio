@@ -283,6 +283,9 @@ function runDriver({
   omit = [],
   branchChanges,
   uncommitted = [],
+  emptyUntracked = [],
+  baseFiles = {},
+  branchMoves = [],
 }) {
   const root = mkdtempSync(join(tmpdir(), "tbc-fork-guard-"));
   try {
@@ -313,14 +316,21 @@ function runDriver({
     );
     if (branchChanges) {
       write(root, ".gitignore", "node_modules/\nvendor/\nstep-ran.txt\n");
+      for (const [rel, text] of Object.entries(baseFiles))
+        write(root, rel, text);
       git(root, "init", "-q", "-b", "dev");
       git(root, "add", "-A");
       git(root, "commit", "-q", "-m", "base");
       git(root, "switch", "-q", "-c", "topic");
       for (const rel of branchChanges) write(root, rel, `changed ${rel}\n`);
+      for (const [from, to] of branchMoves) {
+        mkdirSync(dirname(join(root, to)), { recursive: true });
+        git(root, "mv", from, to);
+      }
       git(root, "add", "-A");
       git(root, "commit", "-q", "-m", "change");
       for (const rel of uncommitted) write(root, rel, `new ${rel}\n`);
+      for (const rel of emptyUntracked) write(root, rel, "");
     }
     // GitHub's runner sets both GITHUB_ACTIONS and CI; clear them so each
     // case tests the path it names, not the runner's (ticket 883).
@@ -439,6 +449,42 @@ describe("run_verify.mjs", () => {
     });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("scripts/new_gate.py");
+  });
+
+  it("counts an uncommitted edit to a tracked code file as part of the change", () => {
+    const result = runDriver({
+      withFork: false,
+      step: MARK_STEP,
+      baseFiles: { "scripts/check_y.py": "print('y')\n" },
+      branchChanges: ["docs/a.md"],
+      uncommitted: ["scripts/check_y.py"],
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("scripts/check_y.py");
+  });
+
+  it("counts a code file renamed to Markdown as a change to the code file", () => {
+    const result = runDriver({
+      withFork: false,
+      step: MARK_STEP,
+      baseFiles: { "scripts/check_x.py": "print('a gate the fork runs')\n" },
+      branchChanges: [],
+      branchMoves: [["scripts/check_x.py", "docs/check_x.md"]],
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("scripts/check_x.py");
+    expect(result.stepRan).toBe(false);
+  });
+
+  it("ignores empty untracked files, like the sandbox's dotfile stubs", () => {
+    const result = runDriver({
+      withFork: false,
+      step: MARK_STEP,
+      branchChanges: ["docs/a.md"],
+      emptyUntracked: [".bashrc", ".mcp.json"],
+    });
+    expect(result.stdout).toContain("changes no file that needs it");
+    expect(result.status).toBe(0);
   });
 
   it("names each missing setup command before any step runs", () => {

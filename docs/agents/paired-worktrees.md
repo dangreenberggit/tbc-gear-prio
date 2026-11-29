@@ -24,8 +24,10 @@ then make the pair with `<branch>` and `--fork-detached` as § Make one says.
 
 Set up a plain worktree once with `pnpm install --frozen-lockfile`, then
 `pnpm run sync:wowsims:restore` and `pnpm run sync:atlasloot:restore`, as CI
-does. Until then `pnpm verify` refuses and names each command still to run,
-and a commit without `node_modules` is refused with the install command.
+does. Until then `pnpm verify` refuses and names each restore still to run
+(pnpm 12 installs `node_modules` by itself before it runs `pnpm verify`), and
+a commit without `node_modules` is refused with the install command, because
+the git hook runs without pnpm.
 
 ## Make one
 
