@@ -6,9 +6,10 @@
 git_dir=$(git rev-parse --absolute-git-dir 2>/dev/null)
 common_dir=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
 if [ -n "$git_dir" ] && [ "$git_dir" = "$common_dir" ]; then
+  # Not `symbolic-ref --short`: with a tag named dev it prints heads/dev.
+  on=$(git branch --show-current 2>/dev/null)
   # Mid-rebase, HEAD is detached; the branch being rebased is the one that
   # counts, so rebasing dev here may still commit.
-  on=$(git symbolic-ref --short HEAD 2>/dev/null)
   for state in rebase-merge rebase-apply; do
     if [ -z "$on" ] && [ -f "$git_dir/$state/head-name" ]; then
       on=$(sed 's|^refs/heads/||' "$git_dir/$state/head-name")

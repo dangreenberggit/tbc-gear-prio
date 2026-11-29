@@ -12,7 +12,7 @@ Each check builds a throwaway repo whose `core.hooksPath` is this repo's
 does nothing, and runs a real `git commit` or `git merge` in it:
 
 - the main folder on `dev` commits, and merges with TBC_ALLOW_DEV_MERGE=1
-  as `pnpm merge-to-dev` does;
+  as `pnpm merge-to-dev` does, also when a tag is named `dev`;
 - the main folder on another branch, or on a detached HEAD, is refused a
   commit and a clean merge commit (git runs `pre-merge-commit` there, not
   `pre-commit`);
@@ -148,6 +148,20 @@ def check_merge_into_dev_as_merge_to_dev_does(r: Repo) -> list[str]:
     return expect_ok("merge into dev in the main folder with TBC_ALLOW_DEV_MERGE=1", done)
 
 
+def check_tag_named_dev_does_not_lock_the_main_folder(r: Repo) -> list[str]:
+    """With a tag `dev`, `git symbolic-ref --short HEAD` prints `heads/dev`.
+    The main folder on the branch dev must still commit and take
+    merge-to-dev's merge, which check_merge_to_dev.py's
+    check_a_tag_named_dev_does_not_change_what_is_merged requires."""
+    r.ok("tag", "dev", cwd=r.main)
+    problems = expect_ok("commit in the main folder on dev with a tag named dev", r.commit(r.main, "a"))
+    r.ok("reset", "-q", "--hard", cwd=r.main)  # a refused commit leaves `a` staged
+    r.side_branch("side", "refs/heads/dev")
+    env = dict(r.env, TBC_ALLOW_DEV_MERGE="1")
+    done = r.git("merge", "--no-ff", "-m", "Merge branch 'side' into dev", "side", cwd=r.main, env=env)
+    return problems + expect_ok("merge into dev in the main folder with a tag named dev", done)
+
+
 def _conflicted_rebase(r: Repo, branch: str) -> None:
     """Leave the main folder mid-rebase of `branch` onto a conflicting commit."""
     r.side_branch("onto", "dev", edit="f")
@@ -182,6 +196,7 @@ CHECKS: tuple[Callable[[Repo], list[str]], ...] = (
     check_merge_commit_in_main_folder_on_a_branch_is_refused,
     check_merge_commit_in_worktree_is_allowed,
     check_merge_into_dev_as_merge_to_dev_does,
+    check_tag_named_dev_does_not_lock_the_main_folder,
     check_rebasing_dev_in_main_folder_commits,
     check_rebasing_a_branch_in_main_folder_is_refused,
 )
