@@ -22,6 +22,16 @@ if [ "$branch" = "dev" ] && [ -n "$merge_head" ] && [ -f "$merge_head" ]; then
   fi
 fi
 
+# A fresh worktree has no node_modules, and lint-staged then fails with
+# "prettier ... ENOENT", which names neither (ticket 801). pnpm writes
+# .modules.yaml last, so a half-finished install also lacks it.
+top=$(git rev-parse --show-toplevel)
+if [ ! -f "$top/node_modules/.modules.yaml" ]; then
+  echo "Refusing commit — node_modules is missing here, so lint-staged cannot format the staged files." >&2
+  echo "Run: pnpm install --frozen-lockfile" >&2
+  exit 1
+fi
+
 # --no-stash + --no-hide-partially-staged: never let lint-staged move working-tree
 # content it might fail to put back. Its recovery path is `git reset --hard HEAD`
 # then `git stash apply` (lint-staged 16.4.0 lib/gitWorkflow.js restoreOriginalState);

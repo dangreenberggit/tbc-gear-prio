@@ -18,7 +18,10 @@ does nothing, and runs a real `git commit` or `git merge` in it:
   `pre-commit`);
 - during a rebase the branch being rebased counts, so rebasing `dev` in the
   main folder may commit and rebasing another branch may not;
-- a linked worktree on any branch commits and merges.
+- a linked worktree on any branch commits and merges;
+- a checkout with no `node_modules` is refused a commit, naming
+  `pnpm install --frozen-lockfile` (ticket 801: lint-staged otherwise fails
+  with "prettier ENOENT", which names neither).
 
     python scripts/check_main_folder_guard.py
 
@@ -37,6 +40,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HOOKS = ROOT / ".githooks"
 REFUSAL = "main folder stays on dev"
+INSTALL = "pnpm install --frozen-lockfile"
 
 
 class Repo:
@@ -58,6 +62,10 @@ class Repo:
         self.ok("commit", "-q", "--no-verify", "-m", "base", cwd=self.main)
         self.ok("branch", "feat/x", cwd=self.main)
         self.ok("worktree", "add", "-q", "-b", "feat/wt", str(self.wt), cwd=self.main)
+        # What `pnpm install` leaves behind; pre-commit refuses without it.
+        for folder in (self.main, self.wt):
+            (folder / "node_modules").mkdir()
+            self.write(folder / "node_modules", ".modules.yaml", "")
 
     def git(self, *argv: str, cwd: Path, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
         return subprocess.run(
@@ -187,6 +195,15 @@ def check_rebasing_a_branch_in_main_folder_is_refused(r: Repo) -> list[str]:
                           r.git("commit", "-q", "-m", "resolved", cwd=r.main))
 
 
+def check_commit_without_node_modules_names_install(r: Repo) -> list[str]:
+    (r.wt / "node_modules" / ".modules.yaml").unlink()
+    done = r.commit(r.wt, "a")
+    if done.returncode != 0 and INSTALL in done.stderr:
+        return []
+    return [f"commit in a worktree with no node_modules: want a refusal naming {INSTALL!r}, "
+            f"got rc {done.returncode}; stderr={done.stderr.strip()[-400:]!r}"]
+
+
 CHECKS: tuple[Callable[[Repo], list[str]], ...] = (
     check_main_folder_on_dev_commits,
     check_main_folder_on_a_branch_is_refused,
@@ -199,6 +216,7 @@ CHECKS: tuple[Callable[[Repo], list[str]], ...] = (
     check_tag_named_dev_does_not_lock_the_main_folder,
     check_rebasing_dev_in_main_folder_commits,
     check_rebasing_a_branch_in_main_folder_is_refused,
+    check_commit_without_node_modules_names_install,
 )
 
 
