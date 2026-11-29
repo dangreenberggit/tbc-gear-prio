@@ -70,10 +70,10 @@ The Upgrades tab's code lives in `vendor/tbc-new-fork`, a git repo with
 its own branch and remote; `vendor/` is gitignored, so it is invisible
 to `git status` here. Edit it only in a **pair** (a main-repo worktree
 with its own fork worktree); `ls <checkout>/vendor/tbc-new-fork` tells
-you which kind of checkout you are in. **No fork here:** as a worker in
-a checkout with no `vendor/tbc-new-fork`, stop and report it to whoever
-sent you. A fork change is a two-step re-pin (fork commit, then lock
-bump and `pnpm sim-implemented-effects:generate`):
+you which kind of checkout you are in. **No fork here:** as a worker
+asked to edit the fork in a checkout with no `vendor/tbc-new-fork`, stop
+and report it to whoever sent you. A fork change is a two-step re-pin
+(fork commit, then lock bump and `pnpm sim-implemented-effects:generate`):
 `docs/agents/paired-worktrees.md` § Re-pin after a fork change.
 
 ## Commits and merges
