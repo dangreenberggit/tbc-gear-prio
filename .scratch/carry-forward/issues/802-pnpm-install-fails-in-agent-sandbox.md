@@ -1,4 +1,4 @@
-Status: open
+Status: closed
 Type: process
 Origin: merge attempt of `chore/fix-rule-review-bar` (worktree `.scratch/wt-fix-rule`, main checkout), 2026-11-05
 Blocks: none
@@ -57,3 +57,16 @@ Ticket 810 reports the same `ERR_PNPM_STORE_DIR_OPEN_OPERATION_LOCK`
 error with the lock in `/run/user/1000`, which the sandbox mounts
 read-only, and `XDG_RUNTIME_DIR` set to a writable folder as the
 workaround. If that holds, the store-folder cause above is not the one.
+
+## Resolution (2026-11-29)
+
+The first done-when branch holds: an agent in the sandbox can install in a
+new worktree. On 2026-11-29, `pnpm install --frozen-lockfile` exited 0 in
+a fresh plain worktree of a throwaway clone and in this session's T3
+worktree, and `test -f node_modules/.modules.yaml` passed in both. The
+store-lock folder the 2026-11-06 comment names,
+`/run/user/1000/pnpm-store-operation-locks-1000`, is now writable in the
+sandbox settings. No doc change needed; ticket 801's setup steps run
+inside the sandbox.
+
+Verified by: `pnpm install --frozen-lockfile; test -f node_modules/.modules.yaml` (rc=0, 2026-11-29, see docs/reviews/fix-801-plain-worktree-merge.md)
