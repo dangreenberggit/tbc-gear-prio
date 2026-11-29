@@ -225,9 +225,8 @@ def named_mode_problem(current: str, target: str) -> str | None:
         return f"refuse to merge {target!r} into dev — name a feature/phase branch"
     if current != "dev":
         return (
-            "pnpm merge-to-dev <branch> runs from the folder that has dev checked out; "
-            f"this folder has {current!r}. To merge {current!r}, run pnpm merge-to-dev "
-            "with no branch"
+            "pnpm merge-to-dev <branch> runs from the folder that has dev checked out, "
+            f"the main folder; this folder has {current!r}"
         )
     return None
 
@@ -375,8 +374,8 @@ def merge_named(args: argparse.Namespace) -> int:
         die(
             f"{target!r} is not checked out in any worktree (a worktree in the middle "
             "of a rebase counts as detached). The gates run in the branch's own "
-            "checkout: check it out in a pair or worktree, or check it out here and "
-            "run pnpm merge-to-dev with no branch"
+            "checkout: check it out in a worktree or pair of its own, never in the "
+            "main folder (docs/workflow.md § The loop, step 1), and run this again"
         )
     wt = Path(holder)
     script = wt / "scripts" / "merge_to_dev.py"
