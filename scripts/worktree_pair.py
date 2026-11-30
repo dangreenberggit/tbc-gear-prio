@@ -1043,6 +1043,13 @@ def commit_in_pair(main_dir: Path, name: str, git_args: list[str]) -> int:
     if problem:
         raise Refusal(problem)
     target = pair_main_half(main_dir, name)
+    if merge_in_progress(target):
+        # -a stages a file with its conflict markers still in it, and the
+        # pre-commit's prettier passes most file types it does not parse.
+        check = subprocess.run(["git", "-C", str(target), "diff", "--check"], capture_output=True, text=True)
+        markers = [line for line in check.stdout.splitlines() if line.endswith("leftover conflict marker")]
+        if markers:
+            raise Refusal("the merge still has conflict markers: " + "; ".join(markers[:FILES_SHOWN]))
     if separator is not None:
         # The sandbox cannot write the pair's index, so `git add` must run
         # here for a new file to be committable. Each path is a pathspec, so
@@ -1057,12 +1064,22 @@ def commit_in_pair(main_dir: Path, name: str, git_args: list[str]) -> int:
     return subprocess.run(["git", "-C", str(target), "commit", *git_args]).returncode
 
 
+def merge_in_progress(target: Path) -> bool:
+    return git_ok(target, "rev-parse", "-q", "--verify", "MERGE_HEAD")
+
+
+def finish_merge_hint(name: str) -> str:
+    return f"the merge is left in progress; fix the files, then run `pnpm wt:commit {name} -a --no-edit`"
+
+
 def sync_in_pair(main_dir: Path, name: str) -> int:
     """Merge dev into the pair's main half; 0 when merged or up to date."""
     target = pair_main_half(main_dir, name)
     branch = git(target, "branch", "--show-current")
     if not branch:
         raise Refusal(f"{target} has a detached HEAD; check out the pair's branch first")
+    if merge_in_progress(target):
+        raise Refusal(f"a merge is in progress in {target}; {finish_merge_hint(name)}")
     dirty = git(target, "status", "--porcelain").splitlines()
     if dirty:
         shown = "; ".join(line.strip() for line in dirty[:FILES_SHOWN]) + ("; ..." if len(dirty) > FILES_SHOWN else "")
@@ -1076,14 +1093,15 @@ def sync_in_pair(main_dir: Path, name: str) -> int:
         ["git", "-C", str(target), "merge", "--no-edit", "refs/heads/dev"], capture_output=True, text=True
     )
     if r.returncode != 0:
-        conflicted = git(target, "diff", "--name-only", "--diff-filter=U").splitlines()
-        if not conflicted:
-            print((r.stdout + r.stderr).strip(), file=sys.stderr)
+        output = (r.stdout + r.stderr).strip().splitlines()
+        # git's CONFLICT lines name each file and its kind (add/add,
+        # rename/delete...); the Auto-merging lines around them add nothing.
+        print("\n".join([line for line in output if line.startswith("CONFLICT")] or output), file=sys.stderr)
+        if not merge_in_progress(target):
             return r.returncode
         # Left in progress, not aborted: the sandbox can edit the files, and
         # wt:commit -a concludes the merge, so no session outside it is needed.
-        say(f"merging dev ({dev[:9]}) into {branch} conflicts in: {', '.join(conflicted)}")
-        say(f"the merge is left in progress; fix those files, then run `pnpm wt:commit {name} -a --no-edit`")
+        say(f"merging dev ({dev[:9]}) into {branch} stopped; {finish_merge_hint(name)}")
         return 1
     say(f"merged dev ({dev[:9]}) into {branch}; now at {git(target, 'rev-parse', '--short=9', 'HEAD')}")
     return 0

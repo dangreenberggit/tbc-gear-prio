@@ -107,13 +107,17 @@ files: `docs/agents/known-traps.md` § Before editing a ported engine file and
   half (a fast-forward when the branch has no commits of its own) and prints
   one line. It takes the pair name and nothing else. It refuses a name that
   is not a registered pair, a detached HEAD, and uncommitted or untracked
-  files. On a conflict it lists the conflicted files and leaves the merge in
-  progress. Fix those files, check that `git -C <pair> diff --check` prints
-  no `leftover conflict marker` line, then run
+  files. On a conflict it prints git's `CONFLICT` lines and leaves the merge
+  in progress; run while a merge is in progress, it refuses and names the
+  next step. Fix the files, then run
   `pnpm wt:commit <name> -a --no-edit`: `-a` stages every tracked change, so
-  the resolved files go in, and `--no-edit` keeps git's merge message. The
-  sandbox cannot run `git merge --abort` in a pair either, so if you cannot
-  resolve a conflict, stop and report it to whoever sent you. `wt:sync`
+  the resolved files go in, and `--no-edit` keeps git's merge message.
+  `wt:commit` refuses while `git diff --check` still finds a conflict marker.
+  That check cannot see a binary file, and `-a` commits what is on disk,
+  which for a conflicted binary file is the pair's side; to take `dev`'s,
+  write `git -C <pair> show :3:<path> > <pair>/<path>`. The sandbox cannot
+  run `git merge --abort` in a pair either, so if you cannot resolve a
+  conflict, stop and report it to whoever sent you. `wt:sync`
   touches only the main half: the fork clone's `.git/worktrees` is writable
   in the sandbox, so `git -C <pair>/vendor/tbc-new-fork ...` runs as it is.
   It runs outside the sandbox only once `"pnpm wt:sync *"` is in

@@ -1088,10 +1088,37 @@ def check_sync_leaves_a_conflict_for_wt_commit() -> list[str]:
             problems.append("a conflicted sync must not return 0")
         if "same.txt" not in said or "pnpm wt:commit p1 -a --no-edit" not in said:
             problems.append(f"a conflict must name the file and the wt:commit command, got {said!r}")
-        in_progress = subprocess.run(["git", "-C", str(pair), "rev-parse", "-q", "--verify", "MERGE_HEAD"],
-                                     capture_output=True).returncode == 0
-        if not in_progress:
+        if "CONFLICT (add/add)" not in said:
+            problems.append(f"a conflict must keep git's CONFLICT line, which says what kind it is, got {said!r}")
+
+        def in_progress() -> bool:
+            return subprocess.run(["git", "-C", str(pair), "rev-parse", "-q", "--verify", "MERGE_HEAD"],
+                                  capture_output=True).returncode == 0
+
+        if not in_progress():
             problems.append("the merge must stay in progress so the agent can finish it")
+
+        # A second sync mid-merge must point back to the way out, not only
+        # call the conflicted files uncommitted work.
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                wp.sync_in_pair(main_dir, "p1")
+            problems.append("a sync while a merge is in progress must be refused")
+        except wp.Refusal as exc:
+            if "in progress" not in str(exc) or "pnpm wt:commit p1 -a --no-edit" not in str(exc):
+                problems.append(f"a sync mid-merge must name the merge and the wt:commit command, got {exc}")
+
+        # -a would commit the conflict markers; prettier lets most file types through.
+        head = pair_git(pair, "rev-parse", "HEAD")
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                rc = wp.commit_in_pair(main_dir, "p1", ["-q", "-a", "--no-edit"])
+            problems.append(f"concluding a merge with conflict markers left must be refused, got rc={rc}")
+        except wp.Refusal as exc:
+            if "same.txt" not in str(exc):
+                problems.append(f"the marker refusal must name the file, got {exc}")
+        if pair_git(pair, "rev-parse", "HEAD") != head or not in_progress():
+            problems.append("a refused conclusion must leave the merge in progress and HEAD unmoved")
 
         (pair / "same.txt").write_text("both\n", encoding="utf-8")
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
