@@ -101,7 +101,9 @@ returns `NEEDS_JUDGMENT: <trap>` for any action
 `docs/agents/known-traps.md` names a trap for. A workhorse type may run a
 `node`, `pnpm` or test command that writes no tracked file. It runs `node --version`
 in the same shell command as each `node`, `pnpm` or test command, for
-example `node --version; pnpm verify`; if it does not print v22, it
+example `node --version; pnpm verify`, except a `pnpm wt:*` command,
+which must be the whole call to leave the sandbox
+(`docs/agents/paired-worktrees.md`); if it does not print v22, it
 discards the command's result and returns
 `NEEDS_JUDGMENT: node --version printed <output>`
 (`docs/agents/known-traps.md` § Before running node / pnpm / test
