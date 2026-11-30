@@ -247,6 +247,39 @@ slot mapping, `applyView` (`PLAN.md` § 6). They touch no port and need no
 adapter. What is banned is asserting on stage internals: the eight stages
 must stay reorganisable without touching a test.
 
+**Where the Upgrades tab's tests go.** These are the tab's agreed seams in
+`tdd`'s sense; paths are under `vendor/tbc-new-fork/ui/features/upgrades/`.
+Test each rule once, at the lowest of these layers that can show it. A layer
+above tests only what it adds.
+
+1. **The engine** (`model/engine/`), as the paragraph above says for the main
+   repo: `rankUpgrades` through the three ports with the fakes in `testing/`,
+   and intricate pure functions directly.
+2. **The pool and the view models:** the pure functions that build the
+   candidate pool and turn a run and the settings into the rows, counts,
+   figures and words the tab shows.
+3. **The run function,** `rankForPlayer` in `model/run.ts`. Check the options
+   it passes the engine through what the real engine ranks, with a fake runner
+   from `getRunContext`. What it adds around the engine, such as progress,
+   Stop and failure, may be tested over a mocked engine.
+4. **The tab store and the run session,** through their actions and
+   selectors.
+5. **Hooks, components and the tab body,** with testing-library: what each
+   shows from what it is given, and its clicks, focus, ARIA and responsive
+   classes.
+
+Mock what a unit test cannot have: the live sim page, its store and the
+adapters that read the page; wowhead icons; layout; and the worker pool,
+which above layer 3 means the run function or `createRunContext`. For items
+and gems, `withTestDatabase` (`testing/database_mock.ts`) serves the test data
+through wowsims' real `Database`. Mock one of the tab's own modules only to
+script what the test needs from it, such as a failure. Check what the code
+returns, shows, or sends across a mocked boundary, never what it handed one of
+the tab's own modules. Expected values come from outside the code under test:
+a literal, a worked example, or a measurement whose method the test states.
+Count calls or renders only when the count is the behaviour the test names, or
+guards a slowdown someone measured; give the measurement in a comment.
+
 ## CI
 
 `.github/workflows/verify.yml` runs `pnpm install --frozen-lockfile`, then
