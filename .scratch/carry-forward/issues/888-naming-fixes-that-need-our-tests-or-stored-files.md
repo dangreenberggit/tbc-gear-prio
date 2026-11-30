@@ -83,3 +83,9 @@ stored files and the recordings README (B-2).
 
 Verified by: `docs/reviews/chore-344-pr-prep.md`, `tbc-new-fork@93027b6c9`,
 and `pnpm tab-fixtures:mock --check`.
+
+## Comments
+
+2026-11-29: `chore/tab-test-trim` (fork `36c29f81c`) deleted
+`testing/set_bonus_popover_on.snapshot.json`, so the popover snapshot named
+above, and its 16 keys in the count, no longer exist.
