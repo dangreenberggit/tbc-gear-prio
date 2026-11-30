@@ -970,7 +970,181 @@ def check_commit_cli_keeps_git_flags_for_git() -> list[str]:
     return problems
 
 
+def pair_git(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def make_pair_behind_dev(td: str, dev_file: str = "d.txt", pair_file: str = "p.txt") -> tuple[Path, Path]:
+    """make_pair_repo, then one commit on the pair's branch and one on dev,
+    so dev has a commit the branch lacks."""
+    main_dir, pair = make_pair_repo(td)
+    (pair / pair_file).write_text("pair\n", encoding="utf-8")
+    pair_git(pair, "add", pair_file)
+    pair_git(pair, "commit", "-q", "-m", "pair work")
+    (main_dir / dev_file).write_text("dev\n", encoding="utf-8")
+    pair_git(main_dir, "add", dev_file)
+    pair_git(main_dir, "commit", "-q", "-m", "dev work")
+    return main_dir, pair
+
+
+def check_sync_merges_dev_into_a_registered_pair() -> list[str]:
+    """The sandbox cannot run `git merge dev` in a pair, so `wt:sync` does it:
+    a merge commit on the pair's branch whose second parent is dev's tip,
+    with dev left alone; a second run has nothing to merge (temp repo, real
+    git)."""
+    problems = []
+    with tempfile.TemporaryDirectory() as td:
+        main_dir, pair = make_pair_behind_dev(td)
+        dev_tip = pair_git(main_dir, "rev-parse", "dev")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            rc = wp.sync_in_pair(main_dir, "p1")
+        if rc != 0:
+            problems.append(f"sync of a clean pair behind dev gave rc={rc}")
+        parents = pair_git(pair, "log", "-1", "--format=%P").split()
+        if len(parents) != 2 or parents[1] != dev_tip:
+            problems.append(f"HEAD must be a merge with dev's tip as second parent, parents {parents}")
+        if pair_git(pair, "branch", "--show-current") != "feat/p1":
+            problems.append("the merge must land on the pair's branch")
+        if pair_git(main_dir, "rev-parse", "dev") != dev_tip:
+            problems.append("sync must not move dev")
+        if "merged dev" not in out.getvalue() or len(out.getvalue().splitlines()) > 3:
+            problems.append(f"sync must print a short 'merged dev' result, got {out.getvalue()!r}")
+
+        head = pair_git(pair, "rev-parse", "HEAD")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = wp.sync_in_pair(main_dir, "p1")
+        if rc != 0 or pair_git(pair, "rev-parse", "HEAD") != head or "already" not in out.getvalue():
+            problems.append(f"a second sync must change nothing and say so, got rc={rc}, {out.getvalue()!r}")
+    return problems
+
+
+def check_sync_refuses_before_merging() -> list[str]:
+    """A merge on top of uncommitted work mixes the two, and on a detached
+    HEAD it lands on no branch. Each of these, a bad name, a folder git never
+    registered, and a pair whose folder now points elsewhere is refused with
+    no merge made (temp repo, real git)."""
+    problems = []
+
+    def expect_refusal(case: str, main_dir: Path, name: str, want: str) -> None:
+        try:
+            with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                rc = wp.sync_in_pair(main_dir, name)
+            problems.append(f"{case}: must be refused, got rc={rc}")
+        except wp.Refusal as exc:
+            if want not in str(exc):
+                problems.append(f"{case}: refusal should mention {want!r}, got {exc}")
+
+    def merged(pair: Path) -> bool:
+        return len(pair_git(pair, "log", "-1", "--format=%P").split()) == 2
+
+    with tempfile.TemporaryDirectory() as td:
+        main_dir, pair = make_pair_behind_dev(td)
+        (pair / "p.txt").write_text("edited\n", encoding="utf-8")
+        expect_refusal("a modified tracked file", main_dir, "p1", "p.txt")
+        pair_git(pair, "checkout", "--", "p.txt")
+        (pair / "new.txt").write_text("new\n", encoding="utf-8")
+        expect_refusal("an untracked file", main_dir, "p1", "new.txt")
+        (pair / "new.txt").unlink()
+        pair_git(pair, "switch", "-q", "--detach")
+        expect_refusal("a detached HEAD", main_dir, "p1", "detached")
+        pair_git(pair, "switch", "-q", "feat/p1")
+        if merged(pair):
+            problems.append("a refused sync made a merge")
+        for name in ("../main", "P1"):
+            expect_refusal(f"name {name!r}", main_dir, name, name)
+        Path(td, wp.PAIR_DIR, "stray").mkdir()
+        expect_refusal("an unregistered folder", main_dir, "stray", "not a worktree")
+
+    with tempfile.TemporaryDirectory() as td:
+        main_dir, pair = make_pair_behind_dev(td)
+        other = Path(td, "other")
+        make_other_repo(other)
+        (pair / ".git").write_text(f"gitdir: {other / '.git'}\n", encoding="utf-8")
+        expect_refusal("the pair's .git names another git folder", main_dir, "p1", "names")
+        if other_has_commits(other):
+            problems.append("a refused sync wrote to the other repo")
+    return problems
+
+
+def check_sync_leaves_a_conflict_for_wt_commit() -> list[str]:
+    """The sandbox can edit files but cannot run `git merge --abort` or
+    `git add` in a pair. So on a conflict the merge stays in progress, the
+    conflicted files and the next command are printed, and after the files
+    are fixed `wt:commit <name> -a --no-edit` concludes the merge (temp repo,
+    real git)."""
+    problems = []
+    with tempfile.TemporaryDirectory() as td:
+        main_dir, pair = make_pair_behind_dev(td, dev_file="same.txt", pair_file="same.txt")
+        dev_tip = pair_git(main_dir, "rev-parse", "dev")
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = wp.sync_in_pair(main_dir, "p1")
+        said = out.getvalue() + err.getvalue()
+        if rc == 0:
+            problems.append("a conflicted sync must not return 0")
+        if "same.txt" not in said or "pnpm wt:commit p1 -a --no-edit" not in said:
+            problems.append(f"a conflict must name the file and the wt:commit command, got {said!r}")
+        in_progress = subprocess.run(["git", "-C", str(pair), "rev-parse", "-q", "--verify", "MERGE_HEAD"],
+                                     capture_output=True).returncode == 0
+        if not in_progress:
+            problems.append("the merge must stay in progress so the agent can finish it")
+
+        (pair / "same.txt").write_text("both\n", encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            rc = wp.commit_in_pair(main_dir, "p1", ["-q", "-a", "--no-edit"])
+        parents = pair_git(pair, "log", "-1", "--format=%P").split()
+        if rc != 0 or len(parents) != 2 or parents[1] != dev_tip:
+            problems.append(f"wt:commit -a --no-edit must conclude the merge, got rc={rc}, parents {parents}")
+        if pair_git(pair, "status", "--porcelain") or pair_git(pair, "show", "HEAD:same.txt") != "both":
+            problems.append("the concluded merge must hold the fixed file and leave the tree clean")
+    return problems
+
+
+def check_sync_cli_takes_the_pair_name_only() -> list[str]:
+    """`pnpm wt:sync *` runs outside the sandbox, so it takes the pair name
+    and nothing else that could reach git; a refusal prints `[wt] refused`
+    with rc=1."""
+    problems = []
+    seen: list[str] = []
+    real = wp.sync
+    wp.sync = lambda name: seen.append(name) or 7
+    try:
+        rc = wp.main(["sync", "p1"])
+        if rc != 7 or seen != ["p1"]:
+            problems.append(f"main(sync p1) gave rc={rc}, calls {seen}")
+        for argv in (["sync", "p1", "--no-ff"], ["sync", "p1", "extra"], ["sync"]):
+            seen.clear()
+            try:
+                with contextlib.redirect_stderr(io.StringIO()):
+                    rc = wp.main(argv)
+            except SystemExit as exc:
+                rc = exc.code
+            if rc == 0 or seen:
+                problems.append(f"main({argv}) must be refused before sync runs, got rc={rc}, calls {seen}")
+    finally:
+        wp.sync = real
+    real_find = wp.find_main
+    wp.find_main = lambda: Path("/nonexistent-main")
+    err = io.StringIO()
+    try:
+        with contextlib.redirect_stderr(err):
+            rc = wp.main(["sync", "../x"])
+    finally:
+        wp.find_main = real_find
+    if rc != 1 or "[wt] refused" not in err.getvalue():
+        problems.append(f"sync ../x gave rc={rc}, stderr {err.getvalue()!r}")
+    return problems
+
+
 CHECKS = (
+    check_sync_merges_dev_into_a_registered_pair,
+    check_sync_cli_takes_the_pair_name_only,
+    check_sync_leaves_a_conflict_for_wt_commit,
+    check_sync_refuses_before_merging,
     check_commit_runs_git_commit_in_a_registered_pair,
     check_commit_adds_new_paths_after_double_dash,
     check_commit_cli_keeps_git_flags_for_git,

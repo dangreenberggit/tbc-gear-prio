@@ -14,6 +14,7 @@ docs/agents/paired-worktrees.md.
     pnpm wt:pair <name> <main-branch> --fork-detached [-b] [--build]
     pnpm wt:unpair <name> [--force]
     pnpm wt:commit <name> <git commit args...>
+    pnpm wt:sync <name>
 
 The pair goes to `<parent of the main checkout>/tbc-wt/<name>`: outside the
 repo, so the main checkout's git status, eslint and prettier never see it,
@@ -1020,10 +1021,10 @@ def pair_points_elsewhere(main_dir: Path, name: str, target: Path) -> str | None
     return None
 
 
-def commit_in_pair(main_dir: Path, name: str, git_args: list[str]) -> int:
-    """Run `git commit <git_args>` in the pair's main half; git's exit code."""
-    args_problem, separator = scan_commit_args(git_args)
-    problem = name_problem(name) or args_problem
+def pair_main_half(main_dir: Path, name: str) -> Path:
+    """The pair's main-half folder, after checking it is the worktree git
+    made there; refuses otherwise."""
+    problem = name_problem(name)
     if problem:
         raise Refusal(problem)
     target = main_dir.parent / PAIR_DIR / name
@@ -1032,6 +1033,16 @@ def commit_in_pair(main_dir: Path, name: str, git_args: list[str]) -> int:
     problem = pair_points_elsewhere(main_dir, name, target)
     if problem:
         raise Refusal(problem)
+    return target
+
+
+def commit_in_pair(main_dir: Path, name: str, git_args: list[str]) -> int:
+    """Run `git commit <git_args>` in the pair's main half; git's exit code."""
+    args_problem, separator = scan_commit_args(git_args)
+    problem = name_problem(name) or args_problem
+    if problem:
+        raise Refusal(problem)
+    target = pair_main_half(main_dir, name)
     if separator is not None:
         # The sandbox cannot write the pair's index, so `git add` must run
         # here for a new file to be committable. Each path is a pathspec, so
@@ -1046,12 +1057,50 @@ def commit_in_pair(main_dir: Path, name: str, git_args: list[str]) -> int:
     return subprocess.run(["git", "-C", str(target), "commit", *git_args]).returncode
 
 
+def sync_in_pair(main_dir: Path, name: str) -> int:
+    """Merge dev into the pair's main half; 0 when merged or up to date."""
+    target = pair_main_half(main_dir, name)
+    branch = git(target, "branch", "--show-current")
+    if not branch:
+        raise Refusal(f"{target} has a detached HEAD; check out the pair's branch first")
+    dirty = git(target, "status", "--porcelain").splitlines()
+    if dirty:
+        shown = "; ".join(line.strip() for line in dirty[:FILES_SHOWN]) + ("; ..." if len(dirty) > FILES_SHOWN else "")
+        raise Refusal(f"{target} has uncommitted or untracked files ({shown}); commit them with `pnpm wt:commit` first")
+    dev = git(main_dir, "rev-parse", "refs/heads/dev")
+    if git_ok(target, "merge-base", "--is-ancestor", dev, "HEAD"):
+        say(f"{branch} already contains dev ({dev[:9]}); nothing to merge")
+        return 0
+    # refs/heads/dev, not dev: a tag named dev would win (as in merge_to_dev.py).
+    r = subprocess.run(
+        ["git", "-C", str(target), "merge", "--no-edit", "refs/heads/dev"], capture_output=True, text=True
+    )
+    if r.returncode != 0:
+        conflicted = git(target, "diff", "--name-only", "--diff-filter=U").splitlines()
+        if not conflicted:
+            print((r.stdout + r.stderr).strip(), file=sys.stderr)
+            return r.returncode
+        # Left in progress, not aborted: the sandbox can edit the files, and
+        # wt:commit -a concludes the merge, so no session outside it is needed.
+        say(f"merging dev ({dev[:9]}) into {branch} conflicts in: {', '.join(conflicted)}")
+        say(f"the merge is left in progress; fix those files, then run `pnpm wt:commit {name} -a --no-edit`")
+        return 1
+    say(f"merged dev ({dev[:9]}) into {branch}; now at {git(target, 'rev-parse', '--short=9', 'HEAD')}")
+    return 0
+
+
 def commit(name: str, git_args: list[str]) -> int:
     # Exists because the sandbox keeps .git/worktrees read-only and a pair's
     # commit writes its index.lock there; `pnpm wt:commit *` sent as plain
     # text is excluded from the sandbox, where `git -C <pair> commit` cannot
     # be (docs/agents/paired-worktrees.md § Work in it).
     return commit_in_pair(find_main(), name, git_args)
+
+
+def sync(name: str) -> int:
+    # Exists for the same reason as commit: `git -C <pair> merge dev` writes
+    # under .git/worktrees, which the sandbox keeps read-only.
+    return sync_in_pair(find_main(), name)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1079,8 +1128,12 @@ def main(argv: list[str] | None = None) -> int:
     u = sub.add_parser("unpair", help="remove a pair made by `pair`")
     u.add_argument("name")
     u.add_argument("--force", action="store_true", help="discard uncommitted work; delete leftovers")
+    s = sub.add_parser("sync", help="merge dev into a pair's main half; a conflict is left for `commit <name> -a --no-edit`")
+    s.add_argument("name")
     args = ap.parse_args(argv)
     try:
+        if args.cmd == "sync":
+            return sync(args.name)
         return pair(args) if args.cmd == "pair" else unpair(args)
     except Refusal as exc:
         print(f"[wt] refused: {exc}", file=sys.stderr)

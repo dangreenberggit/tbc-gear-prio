@@ -413,7 +413,8 @@ def merge_named(args: argparse.Namespace) -> int:
                 run(["git", "-C", str(wt), "merge", "--abort"])
                 die(
                     f"merging dev into {target} failed in {wt}, and was aborted. "
-                    f"Resolve it there (git -C {wt} merge refs/heads/dev) and run this again"
+                    f"Resolve it there (in a pair, `pnpm wt:sync {wt.name}`; elsewhere, "
+                    f"`git -C {wt} merge refs/heads/dev`) and run this again"
                 )
             tip = rev_parse(branch_ref)
 
