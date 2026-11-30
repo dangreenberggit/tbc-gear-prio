@@ -101,6 +101,28 @@ files: `docs/agents/known-traps.md` § Before editing a ported engine file and
   example `pnpm wt:commit tab-sort -m "Add the review" -- docs/reviews/x.md`.
   `-a` skips new files, `git -C <pair> add` fails on the same
   `index.lock`, and `-a` with paths is refused.
+- **Merge `dev` in.** Run `pnpm wt:sync <name>`, sent as plain text like
+  `wt:commit`: `git -C <pair> merge dev` fails in the sandbox for the same
+  reason. It runs `git merge --no-edit refs/heads/dev` in the pair's main
+  half (a fast-forward when the branch has no commits of its own) and prints
+  one line. It takes the pair name and nothing else. It refuses a name that
+  is not a registered pair, a detached HEAD, and uncommitted or untracked
+  files. On a conflict it prints git's `CONFLICT` lines and leaves the merge
+  in progress; run while a merge is in progress, it refuses and names the
+  next step. Fix the files, then run
+  `pnpm wt:commit <name> -a --no-edit`: `-a` stages every tracked change, so
+  the resolved files go in, and `--no-edit` keeps git's merge message.
+  `wt:commit` refuses while `git diff --check` still finds a conflict marker.
+  That check cannot see a binary file, and `-a` commits what is on disk,
+  which for a conflicted binary file is the branch's side (`:2:`); to take
+  `dev`'s (`:3:`), write `git -C <pair> show :3:<path> > <pair>/<path>`.
+  The sandbox cannot run `git merge --abort` in a pair either, so if you
+  cannot resolve a conflict, stop and report it to whoever sent you.
+  `wt:sync` touches only the main half: the fork clone's `.git/worktrees` is writable
+  in the sandbox, so `git -C <pair>/vendor/tbc-new-fork ...` runs as it is.
+  It runs outside the sandbox only once `"pnpm wt:sync *"` is in
+  `sandbox.excludedCommands` of `~/.claude_router/settings.json`, which the
+  owner adds; until then it fails inside it as `git merge` does.
 - **Fork commits.** Commit with `git -C <pair>/vendor/tbc-new-fork`, then
   re-pin the pair's lock. § Re-pin after a fork change has the full cycle.
 - **Live tab.** One session at a time runs it. In `.claude/launch.json` and
@@ -194,8 +216,9 @@ The live tests of step 3 and their commands are in
 `dev` have used it since 2026-11-19 (`chore/344-pr-prep`, `d421134f`).
 
 **When `git merge dev` conflicts in the pair,** step 3 aborts that merge,
-leaves the pair as it was, and stops. For an ordinary conflict, resolve it in
-the pair (`git -C <pair> merge dev`) and run step 3 again.
+leaves the pair as it was, and stops. For an ordinary conflict, run
+`pnpm wt:sync <name>`, resolve the conflict as § Work in it says, and run
+step 3 again.
 
 **When `dev` has a new fork pin** and step 3 refuses for it, take the
 older route below. A new pin means the `commit` in
@@ -228,9 +251,10 @@ commands in step 3 did not run there):
 1. **Main folder: merge the fork side**, as in step 2 above, if not done.
    Here that merge is usually not a fast-forward. Done when it succeeds; its
    HEAD is the commit step 3 pins.
-2. **Pair folder: merge `dev`.** Run `git -C <pair> merge dev`. If the
-   lock's lines conflict, keep `dev`'s `commit` and both `_comment`
-   sentences. Commit the merge in the pair.
+2. **Pair folder: merge `dev`.** Run `pnpm wt:sync <name>` (§ Work in it).
+   If the lock's lines conflict, keep `dev`'s `commit` and both `_comment`
+   sentences, then finish the merge with
+   `pnpm wt:commit <name> -a --no-edit`.
 3. **Pair folder: re-pin.** Bring the pair's fork to the merged fork commit
    from step 1:
    `git -C <pair>/vendor/tbc-new-fork merge --ff-only <lock-branch>`, where
