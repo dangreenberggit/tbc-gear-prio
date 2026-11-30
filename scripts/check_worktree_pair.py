@@ -799,6 +799,34 @@ def check_commit_adds_new_paths_after_double_dash() -> list[str]:
     return problems
 
 
+def check_commit_leaves_no_stale_index_after_a_hook_rewrite() -> list[str]:
+    """`git commit -- <paths>` copies the paths into the pair's index before
+    the pre-commit hook runs. When the hook rewrites a file (prettier does),
+    the commit and the folder get the new text but the index keeps the old,
+    so the file shows as `MM`. The sandbox cannot write the index to clear
+    it, and `wt:sync` then refuses the pair as dirty (temp repo, real git)."""
+    problems = []
+    with tempfile.TemporaryDirectory() as td:
+        main_dir, pair = make_pair_repo(td)
+        hook = main_dir / ".git" / "hooks" / "pre-commit"
+        hook.write_text(
+            "#!/bin/sh\n"
+            'for f in $(git diff --cached --name-only); do tr a-z A-Z < "$f" > "$f.t" && mv "$f.t" "$f"'
+            ' && git add "$f"; done\n',
+            encoding="utf-8",
+        )
+        hook.chmod(0o755)
+        (pair / "new.txt").write_text("abc\n", encoding="utf-8")
+        rc = wp.commit_in_pair(main_dir, "p1", ["-q", "-m", "fmt", "--", "new.txt"])
+        committed = pair_git(pair, "show", "HEAD:new.txt")
+        if rc != 0 or committed != "ABC":
+            problems.append(f"the hook's rewrite must reach the commit, got rc={rc}, {committed!r}")
+        status = pair_git(pair, "status", "--porcelain")
+        if status:
+            problems.append(f"after a hook rewrite the pair must be clean, got status {status!r}")
+    return problems
+
+
 def make_pair_repo(td: str) -> tuple[Path, Path]:
     """A main repo with one registered worktree at tbc-wt/p1, staged change
     ready; returns (main, pair)."""
@@ -1174,6 +1202,7 @@ CHECKS = (
     check_sync_refuses_before_merging,
     check_commit_runs_git_commit_in_a_registered_pair,
     check_commit_adds_new_paths_after_double_dash,
+    check_commit_leaves_no_stale_index_after_a_hook_rewrite,
     check_commit_cli_keeps_git_flags_for_git,
     check_commit_refuses_a_pair_that_points_elsewhere,
     check_commit_allows_only_listed_flags,

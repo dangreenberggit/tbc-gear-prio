@@ -63,12 +63,18 @@ did, plus an `instruction-review` of the doc lines.
 ## Check output
 
 ```
-node --version; pnpm verify          (in the pair, at a880de76)
+node --version; pnpm verify          (in the pair, at 45c5ea6b)
 v22.23.2
 ... worktree_pair.py checks ok (39 checks) ... merge_to_dev.py checks ok (30 checks)
 gates: 1549 ran, 0 skipped
 rc=0
 ```
+
+The first run at `45c5ea6b` failed in the fork suite, which this branch does
+not touch: `ui/canonical_classes.test.ts` `beforeAll` "Hook timed out in
+40000ms", with `getaddrinfo EAI_AGAIN api.github.com`. The rerun at the same
+fork pin passed (`Test Files 378 passed (378)`). The W1 fix adds one check
+(40); verify is rerun after it, below.
 
 Fix check, before (`75bf593b` tests on `a880de76` code):
 
@@ -107,6 +113,15 @@ the five files; on the clean tree it printed
 - **A3 (low).** The conflict message listed file names only, dropping git's
   `CONFLICT (rename/rename)` and file/directory lines, so the agent could
   not tell what kind of conflict it had.
+- **W1 (medium, found by `pnpm merge-ready` on this branch).** After
+  `pnpm wt:commit wt-sync -m ... -- docs/reviews/fix-wt-sync.md`, the
+  pre-commit prettier reflowed the file's tables. The commit and the folder
+  got the new text, but the pair's index kept the old, so the file showed
+  `MM`. `git restore --staged` failed with `index.lock: Read-only file
+system`, and `wt:sync` would refuse the pair as dirty. Cause:
+  `git commit -- <paths>` copies the paths into the index before the hook
+  runs. This was already in `wt:commit`, and it blocks the commit-then-sync
+  flow this branch documents.
 - **I1 (minor, instruction-review check 1).** The cold reader flagged
   "which for a conflicted binary file is the pair's side" as unclear
   (branch or `:2:`?).
@@ -118,6 +133,7 @@ the five files; on the clean tree it printed
 | A1  | Adversarial        | fixed       | `75bf593b`: `commit_in_pair` refuses on a leftover marker; `sync_in_pair` refuses mid-merge naming `wt:commit -a --no-edit`. `check_sync_leaves_a_conflict_for_wt_commit`, fails before, passes after (fix check above). |
 | A2  | Adversarial        | fixed       | `75bf593b`: doc sentence with `git -C <pair> show :3:<path> > <pair>/<path>`. Doc only; the reviewer showed the command works with a read-only git folder.                                                               |
 | A3  | Adversarial        | fixed       | `75bf593b`: prints git's `CONFLICT` lines. `check_sync_leaves_a_conflict_for_wt_commit` asserts `CONFLICT (add/add)`; fails before, passes after.                                                                        |
+| W1  | merge-ready        | fixed       | `commit_in_pair` resets the named paths to HEAD after a commit with paths. `check_commit_leaves_no_stale_index_after_a_hook_rewrite`: before, `FAIL: ... got status 'MM new.txt'`, rc=1; after, `checks ok (40 checks)`. |
 | I1  | Instruction review | fixed       | This file's commit: "the branch's side (`:2:`); to take `dev`'s (`:3:`)".                                                                                                                                                |
 
 ## Instruction review

@@ -1061,7 +1061,13 @@ def commit_in_pair(main_dir: Path, name: str, git_args: list[str]) -> int:
             rc = subprocess.run(["git", "-C", str(target), "add", "--", *paths]).returncode
             if rc != 0:
                 return rc
-    return subprocess.run(["git", "-C", str(target), "commit", *git_args]).returncode
+    rc = subprocess.run(["git", "-C", str(target), "commit", *git_args]).returncode
+    if rc == 0 and separator is not None and git_args[separator + 1:]:
+        # `commit -- <paths>` copies the paths into the index before the
+        # pre-commit hook runs, so a file the hook rewrites (prettier) is
+        # left `MM` with the old text staged, and the sandbox cannot reset it.
+        subprocess.run(["git", "-C", str(target), "reset", "-q", "HEAD", "--", *git_args[separator + 1:]])
+    return rc
 
 
 def merge_in_progress(target: Path) -> bool:
