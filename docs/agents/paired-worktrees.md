@@ -114,11 +114,11 @@ files: `docs/agents/known-traps.md` § Before editing a ported engine file and
   the resolved files go in, and `--no-edit` keeps git's merge message.
   `wt:commit` refuses while `git diff --check` still finds a conflict marker.
   That check cannot see a binary file, and `-a` commits what is on disk,
-  which for a conflicted binary file is the pair's side; to take `dev`'s,
-  write `git -C <pair> show :3:<path> > <pair>/<path>`. The sandbox cannot
-  run `git merge --abort` in a pair either, so if you cannot resolve a
-  conflict, stop and report it to whoever sent you. `wt:sync`
-  touches only the main half: the fork clone's `.git/worktrees` is writable
+  which for a conflicted binary file is the branch's side (`:2:`); to take
+  `dev`'s (`:3:`), write `git -C <pair> show :3:<path> > <pair>/<path>`.
+  The sandbox cannot run `git merge --abort` in a pair either, so if you
+  cannot resolve a conflict, stop and report it to whoever sent you.
+  `wt:sync` touches only the main half: the fork clone's `.git/worktrees` is writable
   in the sandbox, so `git -C <pair>/vendor/tbc-new-fork ...` runs as it is.
   It runs outside the sandbox only once `"pnpm wt:sync *"` is in
   `sandbox.excludedCommands` of `~/.claude_router/settings.json`, which the
