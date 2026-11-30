@@ -971,10 +971,17 @@ def scan_commit_args(args: list[str]) -> tuple[str | None, int | None]:
     paths or None). A message may itself be `--`, so only this walk knows
     which one is the separator."""
     i = 0
+    all_flag = None
     while i < len(args):
         a = args[i]
         if a == "--":
+            if all_flag and i + 1 < len(args):
+                # git refuses -a with paths only after the paths are added,
+                # and the sandbox cannot unstage them again.
+                return f"{all_flag!r} cannot go with paths after --; allowed: {COMMIT_ALLOWED}", None
             return None, i
+        if a in ("-a", "--all"):
+            all_flag = a
         if a in COMMIT_VALUED:
             if i + 1 == len(args):
                 return f"{a!r} needs a message after it; allowed: {COMMIT_ALLOWED}", None
@@ -1027,9 +1034,10 @@ def commit_in_pair(main_dir: Path, name: str, git_args: list[str]) -> int:
         raise Refusal(problem)
     if separator is not None:
         # The sandbox cannot write the pair's index, so `git add` must run
-        # here for a new file to be committable. git refuses a path outside
-        # the pair or behind a symlinked folder ("outside repository",
-        # "beyond a symbolic link"), and adds no ignored file without -f.
+        # here for a new file to be committable. Each path is a pathspec, so
+        # a folder or pattern adds what it matches, but git refuses a path
+        # outside the pair or behind a symlinked folder ("outside
+        # repository", "beyond a symbolic link") and an ignored file.
         paths = git_args[separator + 1:]
         if paths:
             rc = subprocess.run(["git", "-C", str(target), "add", "--", *paths]).returncode

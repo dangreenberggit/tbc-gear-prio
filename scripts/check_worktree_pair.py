@@ -768,11 +768,19 @@ def check_commit_adds_new_paths_after_double_dash() -> list[str]:
             problems.append(f"committing a new file named after -- gave rc={rc}")
         if git("ls-tree", "--name-only", "HEAD") != "new.txt":
             problems.append(f"HEAD must hold new.txt and only it, got {git('ls-tree', '--name-only', 'HEAD')!r}")
+        if git("status", "--porcelain") != "?? other.txt":
+            problems.append(f"only the named path may be added, got status {git('status', '--porcelain')!r}")
 
         # The message is `--`; the second `--` starts the paths.
         rc = wp.commit_in_pair(main_dir, "p1", ["-q", "-m", "--", "--", "other.txt"])
         if rc != 0 or git("log", "-1", "--format=%s") != "--" or "other.txt" not in git("ls-tree", "--name-only", "HEAD"):
             problems.append(f"a message of -- must not be read as the path separator, got rc={rc}")
+
+        (pair / ".gitignore").write_text("ign.txt\n", encoding="utf-8")
+        (pair / "ign.txt").write_text("ignored", encoding="utf-8")
+        rc = wp.commit_in_pair(main_dir, "p1", ["-q", "-m", "ignored", "--", "ign.txt"])
+        if rc == 0 or "ign.txt" in git("ls-files", "--stage"):
+            problems.append(f"an ignored file must not be added, got rc={rc}")
 
         secret_dir = Path(td, "hidden")
         secret_dir.mkdir()
@@ -903,6 +911,10 @@ def check_commit_allows_only_listed_flags() -> list[str]:
         (["-m"], "-m"),
         (["--message"], "--message"),
         (["-h"], "-h"),
+        # git refuses -a with paths only after wt:commit has added them,
+        # and the sandbox cannot unstage them again.
+        (["-a", "-m", "x", "--", "a.txt"], "-a"),
+        (["-m", "x", "--all", "--", "a.txt"], "--all"),
     )
     for args, rejected in bad:
         problem = wp.commit_args_problem(args) or ""

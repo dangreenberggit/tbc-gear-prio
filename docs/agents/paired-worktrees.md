@@ -98,8 +98,8 @@ files: `docs/agents/known-traps.md` § Before editing a ported engine file and
   `--amend`, `--no-edit`, `--allow-empty`, `-q`/`--quiet`, and paths after
   `--`; the refusal lists them. `-a` skips new files, and
   `git -C <pair> add` fails on the same `index.lock`, so put a new file
-  after `--`: `wt:commit` adds those paths, and only those, before it
-  commits, for example
+  after `--`: `wt:commit` runs `git add` on what those paths match before
+  it commits; it refuses `-a` with paths. For example
   `pnpm wt:commit tab-sort -m "Add the review" -- docs/reviews/x.md`.
 - **Fork commits.** Commit with `git -C <pair>/vendor/tbc-new-fork`, then
   re-pin the pair's lock. § Re-pin after a fork change has the full cycle.
