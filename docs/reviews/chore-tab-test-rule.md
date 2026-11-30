@@ -1,9 +1,10 @@
 # Pre-merge review — chore/tab-test-rule
 
 Reviewed range: main `3a1254a7..1b6dfe6d`, fork `test/tab-test-rule`
-`817640964..c53736a0f`. Fixes for this review: fork `c53736a0f..c50e00478`
-and the main re-pin that names it, checked below under `## Fix check`. The
-last main commit adds only this file.
+`817640964..c53736a0f`. Fixes for this review: fork `c53736a0f..863f6b208`
+(`c50e00478` for A2, A3 and P1; `863f6b208` for A1) and the main re-pins
+that name them, checked below under `## Fix check`. The
+last main commit re-pins to `863f6b208` and records the A1 fix here.
 
 The branch does two things the owner approved. It adds the tab test rule
 paragraph to `docs/workflow.md` § Testing: seams and where tests go, word
@@ -30,13 +31,13 @@ The implementer proved each one with a temporary break of `model/run.ts`
 (one in `model/data/data.ts`), run against the old `run.test.ts` from
 `817640964` and the new tests, then reverted:
 
-| Old check                                     | Now                                                                                                                                                                               | Break the old check caught                                                             | New test that fails on it                                                  |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| 1. per-build weights handed to the engine     | `run.test.ts` checks the preset the run returns; `data.test.ts` checks each preset maps to its own file; `run_engine.test.ts` shows sockets fill by the reported set (Arms, Fury) | weights file by spec, not preset; preset ignores talents; SV mapped to BM in `data.ts` | the Arms socket row; the five `run.test.ts` rows; `data.test.ts` hunter-sv |
-| 2. preset and weights paired                  | the `run_engine.test.ts` socket test                                                                                                                                              | engine weights only from the spec                                                      | the Arms socket row                                                        |
-| 3. the context's runner and store handed over | deleted (fix A2/P1); `run_engine.test.ts` first test and `run_session.test.ts` "builds the run context once…" cover it                                                            | a fresh store per run; another runner                                                  | `run_engine.test.ts` first test (and 21 more for the runner)               |
-| 4. excluded sources handed over               | `run_engine.test.ts` "with a raid excluded, ranks none of the pool items that drop only there"                                                                                    | excluded sources dropped                                                               | that test                                                                  |
-| 5. refusal before any engine call             | `run.test.ts` refusal test also checks no progress and no rows                                                                                                                    | guard moved after the engine with a `?? 'ret'` weights fallback                        | that test                                                                  |
+| Old check                                     | Now                                                                                                                                                                                                        | Break the old check caught                                                             | New test that fails on it                                                                                                                      |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. per-build weights handed to the engine     | `run.test.ts` checks the preset the run returns; `data.test.ts` checks each preset maps to its own file; `run_engine.test.ts` shows sockets fill by the reported set (Arms, Fury, Survival, Beast Mastery) | weights file by spec, not preset; preset ignores talents; SV mapped to BM in `data.ts` | the Arms socket row; the five `run.test.ts` rows; `data.test.ts` hunter-sv; the Survival socket row for a Survival-to-BM swap in `run.ts` (A1) |
+| 2. preset and weights paired                  | the `run_engine.test.ts` socket test                                                                                                                                                                       | engine weights only from the spec                                                      | the Arms socket row                                                                                                                            |
+| 3. the context's runner and store handed over | deleted (fix A2/P1); `run_engine.test.ts` first test and `run_session.test.ts` "builds the run context once…" cover it                                                                                     | a fresh store per run; another runner                                                  | `run_engine.test.ts` first test (and 21 more for the runner)                                                                                   |
+| 4. excluded sources handed over               | `run_engine.test.ts` "with a raid excluded, ranks none of the pool items that drop only there"                                                                                                             | excluded sources dropped                                                               | that test                                                                                                                                      |
+| 5. refusal before any engine call             | `run.test.ts` refusal test also checks no progress and no rows                                                                                                                                             | guard moved after the engine with a `?? 'ret'` weights fallback                        | that test                                                                                                                                      |
 
 ## Adversarial
 
@@ -82,14 +83,14 @@ test.
 
 ## Disposition
 
-| ID  | Axis        | Disposition | Ticket / note                                                                                                                                                                                                                                                                                                                    |
-| --- | ----------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A1  | Adversarial | wontfix     | the swap has no effect on anything the run returns, sends or shows while the two files are equal; `data.test.ts` "epWeightsFileFor gives hunter-sv its own bundled file" holds the mapping, and the run passing the preset it returns is shown for warriors by the socket test; only a banned mocked-argument check could see it |
-| A2  | Adversarial | fixed       | fork `c50e00478` deletes the test; a fresh store per run fails `run_engine.test.ts` "sims at its iterations on the runner and store it was given…", and a context built per call fails `run_session.test.ts` "builds the run context once, on first use, and reuses it across runs" (see `## Fix check`)                         |
-| A3  | Adversarial | fixed       | fork `c50e00478`: the socket test's comment names the three-way tie, the first-of-equals rule and the blue socket                                                                                                                                                                                                                |
-| P1  | Spec        | fixed       | same as A2                                                                                                                                                                                                                                                                                                                       |
-| S1  | Standards   | fixed       | the re-pin to `c50e00478` replaces the sentence with one that lists each of the five outcomes                                                                                                                                                                                                                                    |
-| S2  | Standards   | wontfix     | the rows predate the branch and the brief kept them; the run layer adds that it reads the page's talents and returns the preset, which rows differing only by talents (SV/BM, Arms/Fury) show                                                                                                                                    |
+| ID  | Axis        | Disposition | Ticket / note                                                                                                                                                                                                                                                                                            |
+| --- | ----------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A1  | Adversarial | fixed       | fork `863f6b208`: `run_engine.test.ts` mocks the Survival weights file with crit at 1.05 (the bundled one has Beast Mastery's numbers), and the socket test's new "for Survival talents" row fails on the A1 break (`expected Set{ '[24028]' } to deeply equal Set{ '[24048]' }`); see `## Fix check`    |
+| A2  | Adversarial | fixed       | fork `c50e00478` deletes the test; a fresh store per run fails `run_engine.test.ts` "sims at its iterations on the runner and store it was given…", and a context built per call fails `run_session.test.ts` "builds the run context once, on first use, and reuses it across runs" (see `## Fix check`) |
+| A3  | Adversarial | fixed       | fork `c50e00478`: the socket test's comment names the three-way tie, the first-of-equals rule and the blue socket                                                                                                                                                                                        |
+| P1  | Spec        | fixed       | same as A2                                                                                                                                                                                                                                                                                               |
+| S1  | Standards   | fixed       | the re-pin to `c50e00478` replaces the sentence with one that lists each of the five outcomes                                                                                                                                                                                                            |
+| S2  | Standards   | wontfix     | the rows predate the branch and the brief kept them; the run layer adds that it reads the page's talents and returns the preset, which rows differing only by talents (SV/BM, Arms/Fury) show                                                                                                            |
 
 ## Fix check
 
@@ -98,8 +99,8 @@ A fresh agent (`modest-task` on Opus; the GLM worker failed with
 (`diff -rq` of `ui/` printed nothing):
 
 - Three files before any change: `Tests 43 passed (43)`.
-- M1, `store: new MemoryStore()` in the `rankUpgrades` call: `Tests 1 failed
-| 42 passed (43)`, the failing test `run_engine.test.ts` "sims at its
+- M1, `store: new MemoryStore()` in the `rankUpgrades` call: one test
+  failed of 43, `run_engine.test.ts` `run_engine.test.ts` "sims at its
   iterations on the runner and store it was given…".
 - M2, `getRunContext: () => createRunContext(env.runner)` in
   `run_session.ts:92`: rc=1, `Tests 2 failed | 41 passed (43)`, including
@@ -108,7 +109,16 @@ A fresh agent (`modest-task` on Opus; the GLM worker failed with
 - Full tab suite after restoring: `Test Files 108 passed (108)`,
   `Tests 1182 passed (1182)`, rc=0. Source fork status clean, head
   `c50e00478`.
-- The fixer, after the re-pin: `pnpm verify` printed `gates: 1549 ran, 0
+- A1, at `863f6b208` (the implementer; the coordinator asked for this fix
+  after the first pass): with `run.ts:104` changed to
+  `epWeightsFileFor(epWeightsPreset === 'hunter-sv' ? 'hunter' : epWeightsPreset)`,
+  the three run test files printed `Tests 1 failed | 34 passed (35)`, rc=1,
+  failing only "fills candidates’ sockets by the EP weights of the set it
+  reports, for Survival talents" with
+  `expected Set{ '[24028]' } to deeply equal Set{ '[24048]' }`. Reverted:
+  `Tests 35 passed (35)`, rc=0. Full tab suite: `Test Files 108 passed
+(108)`, `Tests 1184 passed (1184)`, rc=0.
+- The fixer, after each re-pin: `pnpm verify` printed `gates: 1549 ran, 0
 skipped`, layout skipped (source unchanged), rc=0; fork `tsc --noEmit`
   rc=0, `oxlint --max-warnings 0` rc=0, `oxfmt --check` clean.
 
