@@ -34,8 +34,7 @@ engine file).
   - Fork: the field and every reader (`rank.ts`, `view.ts`,
     `set_bonus_popover.ts`, `set_bonus_labels.ts`,
     `components/SetBonusPopover/SetBonusPopover.tsx`, tests,
-    `testing/ranking_fixture.ts`), and the key in
-    `testing/set_bonus_popover_on.snapshot.json`.
+    `testing/ranking_fixture.ts`).
   - Ours: `packages/core/test/fork-set-net.test.ts`,
     `fork-set-fixtures.test.ts`, `tab-fixtures/make-mock-fixtures.ts`; the key
     in the 6 recordings under `packages/core/test/fixtures/tab-recordings/`
