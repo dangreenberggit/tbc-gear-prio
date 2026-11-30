@@ -74,7 +74,16 @@ The first run at `45c5ea6b` failed in the fork suite, which this branch does
 not touch: `ui/canonical_classes.test.ts` `beforeAll` "Hook timed out in
 40000ms", with `getaddrinfo EAI_AGAIN api.github.com`. The rerun at the same
 fork pin passed (`Test Files 378 passed (378)`). The W1 fix adds one check
-(40); verify is rerun after it, below.
+(40); verify was rerun after it:
+
+```
+node --version; pnpm verify          (in the pair, at 54773d62)
+v22.23.2
+... worktree_pair.py checks ok (40 checks) ... merge_to_dev.py checks ok (30 checks)
+fork tests check ok ... (Test Files  378 passed (378); Tests  3155 passed (3155))
+gates: 1549 ran, 0 skipped
+rc=0
+```
 
 Fix check, before (`75bf593b` tests on `a880de76` code):
 
