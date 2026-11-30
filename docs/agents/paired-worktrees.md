@@ -96,7 +96,11 @@ files: `docs/agents/known-traps.md` § Before editing a ported engine file and
   `git -C <pair> commit` fails on its `index.lock`; only this exact form
   runs outside it. Allowed flags: `-m`/`--message`, `-a`/`--all`,
   `--amend`, `--no-edit`, `--allow-empty`, `-q`/`--quiet`, and paths after
-  `--`; the refusal lists them.
+  `--`; the refusal lists them. `-a` skips new files, and
+  `git -C <pair> add` fails on the same `index.lock`, so put a new file
+  after `--`: `wt:commit` adds those paths, and only those, before it
+  commits, for example
+  `pnpm wt:commit tab-sort -m "Add the review" -- docs/reviews/x.md`.
 - **Fork commits.** Commit with `git -C <pair>/vendor/tbc-new-fork`, then
   re-pin the pair's lock. § Re-pin after a fork change has the full cycle.
 - **Live tab.** One session at a time runs it. In `.claude/launch.json` and

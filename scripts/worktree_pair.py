@@ -963,14 +963,21 @@ COMMIT_ALLOWED = "-m <msg>, -m<msg>, --message <msg>, --message=<msg>, " + ", ".
 
 def commit_args_problem(args: list[str]) -> str | None:
     """Why `args` cannot go to `git commit` from wt:commit, or None."""
+    return scan_commit_args(args)[0]
+
+
+def scan_commit_args(args: list[str]) -> tuple[str | None, int | None]:
+    """(why `args` are refused or None, index of the `--` that starts the
+    paths or None). A message may itself be `--`, so only this walk knows
+    which one is the separator."""
     i = 0
     while i < len(args):
         a = args[i]
         if a == "--":
-            return None
+            return None, i
         if a in COMMIT_VALUED:
             if i + 1 == len(args):
-                return f"{a!r} needs a message after it; allowed: {COMMIT_ALLOWED}"
+                return f"{a!r} needs a message after it; allowed: {COMMIT_ALLOWED}", None
             i += 2
             continue
         if a in COMMIT_SWITCHES or a.startswith("--message="):
@@ -980,8 +987,8 @@ def commit_args_problem(args: list[str]) -> str | None:
         if a.startswith("-m") and len(a) > 2:
             i += 1
             continue
-        return f"argument {a!r} is not allowed; allowed: {COMMIT_ALLOWED}"
-    return None
+        return f"argument {a!r} is not allowed; allowed: {COMMIT_ALLOWED}", None
+    return None, None
 
 
 def pair_points_elsewhere(main_dir: Path, name: str, target: Path) -> str | None:
@@ -1008,7 +1015,8 @@ def pair_points_elsewhere(main_dir: Path, name: str, target: Path) -> str | None
 
 def commit_in_pair(main_dir: Path, name: str, git_args: list[str]) -> int:
     """Run `git commit <git_args>` in the pair's main half; git's exit code."""
-    problem = name_problem(name) or commit_args_problem(git_args)
+    args_problem, separator = scan_commit_args(git_args)
+    problem = name_problem(name) or args_problem
     if problem:
         raise Refusal(problem)
     target = main_dir.parent / PAIR_DIR / name
@@ -1017,6 +1025,16 @@ def commit_in_pair(main_dir: Path, name: str, git_args: list[str]) -> int:
     problem = pair_points_elsewhere(main_dir, name, target)
     if problem:
         raise Refusal(problem)
+    if separator is not None:
+        # The sandbox cannot write the pair's index, so `git add` must run
+        # here for a new file to be committable. git refuses a path outside
+        # the pair or behind a symlinked folder ("outside repository",
+        # "beyond a symbolic link"), and adds no ignored file without -f.
+        paths = git_args[separator + 1:]
+        if paths:
+            rc = subprocess.run(["git", "-C", str(target), "add", "--", *paths]).returncode
+            if rc != 0:
+                return rc
     return subprocess.run(["git", "-C", str(target), "commit", *git_args]).returncode
 
 
