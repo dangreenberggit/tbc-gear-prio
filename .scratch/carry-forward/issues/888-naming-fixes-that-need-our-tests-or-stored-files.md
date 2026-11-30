@@ -34,7 +34,8 @@ engine file).
   - Fork: the field and every reader (`rank.ts`, `view.ts`,
     `set_bonus_popover.ts`, `set_bonus_labels.ts`,
     `components/SetBonusPopover/SetBonusPopover.tsx`, tests,
-    `testing/ranking_fixture.ts`).
+    `testing/ranking_fixture.ts`), and the key in
+    `testing/set_bonus_popover_on.snapshot.json`.
   - Ours: `packages/core/test/fork-set-net.test.ts`,
     `fork-set-fixtures.test.ts`, `tab-fixtures/make-mock-fixtures.ts`; the key
     in the 6 recordings under `packages/core/test/fixtures/tab-recordings/`
@@ -82,3 +83,9 @@ stored files and the recordings README (B-2).
 
 Verified by: `docs/reviews/chore-344-pr-prep.md`, `tbc-new-fork@93027b6c9`,
 and `pnpm tab-fixtures:mock --check`.
+
+## Comments
+
+2026-11-29: `chore/tab-test-trim` (fork `36c29f81c`) deleted
+`testing/set_bonus_popover_on.snapshot.json`, so the popover snapshot named
+above, and its 16 keys in the count, no longer exist.
