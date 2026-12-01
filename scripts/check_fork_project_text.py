@@ -4,11 +4,18 @@
 The tab goes to wowsims/tbc-new as a pull request. The owner, on 2026-12-01:
 "ticket numbers and "the fork" have no place in the code whatosever." This
 reads every tracked file the tab added in `vendor/tbc-new-fork` and fails on a
-ticket reference ("ticket 899", "tickets 897, 898", "ticket #12") or on the
-words "the fork".
+ticket reference ("ticket 899", "tickets 897, 898", "ticket #12", "ticket: 899",
+"(#899)"), on "the fork", "this fork" or "our fork", or on a fork commit
+("fork 6379f9c44").
+
+It reads one line at a time, so a phrase split across a line break passes. It
+does not flag "tbc-new-fork": the bundled EP-weight copies still name it in
+their "source" field, and fixing those means re-pinning their sources in
+data/presets (docs/reviews/chore-tab-code-cleanup.md, P3).
 
 Skips cleanly (exit 0) when vendor/tbc-new-fork is absent, like the other fork
 checks; scripts/verify_fork_guard.mjs decides whether an absent fork is allowed.
+Refuses (exit 2) when the clone is not at the pinned commit (scripts/_fork_gate.py).
 
     python scripts/check_fork_project_text.py
     python scripts/check_fork_project_text.py --self-test
@@ -17,13 +24,17 @@ checks; scripts/verify_fork_guard.mjs decides whether an absent fork is allowed.
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-FORK_ROOT = ROOT / "vendor/tbc-new-fork"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from _fork_gate import FORK_ROOT, LOCK_PATH, ForkGateError, require_pinned_fork  # noqa: E402
+
+CHECK_NAME = "fork project-text check"
 
 # The files the tab added; every other fork file is wowsims' own.
 TAB_PATHSPECS = (
@@ -33,7 +44,13 @@ TAB_PATHSPECS = (
     "schemas/upgrades.schema.json",
 )
 
-PROJECT_TEXT = re.compile(r"\btickets?\s*#?\d|\bthe fork\b", re.IGNORECASE)
+PROJECT_TEXT = re.compile(
+    r"\btickets?\b[\s:#-]*\d"
+    r"|\(#\d+\)"
+    r"|\b(?:the|this|our)\s+forks?\b"
+    r"|\bfork\s+[0-9a-f]{7,40}\b",
+    re.IGNORECASE,
+)
 
 
 def find_project_text(rel_path: str, text: str) -> list[str]:
@@ -54,10 +71,15 @@ def tab_files(fork_root: Path) -> list[str]:
     return [p for p in out.split("\0") if p]
 
 
-def main(fork_root: Path = FORK_ROOT, out=sys.stdout, err=sys.stderr) -> int:
+def main(fork_root: Path = FORK_ROOT, lock_path: Path = LOCK_PATH, out=sys.stdout, err=sys.stderr) -> int:
     if not (fork_root / ".git").exists():
-        print(f"fork project-text check skipped: {fork_root} is absent", file=out)
+        print(f"{CHECK_NAME} skipped: {fork_root} is absent", file=out)
         return 0
+    try:
+        require_pinned_fork(CHECK_NAME, fork_root, lock_path)
+    except ForkGateError as e:
+        print(e.message, file=err)
+        return 2
     files = tab_files(fork_root)
     hits = [
         hit
@@ -65,11 +87,11 @@ def main(fork_root: Path = FORK_ROOT, out=sys.stdout, err=sys.stderr) -> int:
         for hit in find_project_text(rel, (fork_root / rel).read_text(encoding="utf-8", errors="replace"))
     ]
     if hits:
-        print("The Upgrades tab's fork files name a ticket or \"the fork\":", file=err)
+        print("The Upgrades tab's fork files name a ticket or the fork:", file=err)
         for hit in hits:
             print(f"  {hit}", file=err)
         return 1
-    print(f"fork project-text check ok: {len(files)} tab files name no ticket and not \"the fork\"", file=out)
+    print(f"{CHECK_NAME} ok: {len(files)} tab files name no ticket and not the fork", file=out)
     return 0
 
 
@@ -82,17 +104,34 @@ def _expect(cond: bool, what: str) -> None:
 
 
 def test_ticket_references_are_found() -> None:
-    for line in ("// ticket 899", "(tickets 897, 898)", "Ticket #12 says", "see ticket\t530"):
+    for line in (
+        "// ticket 899",
+        "(tickets 897, 898)",
+        "Ticket #12 says",
+        "see ticket\t530",
+        "ticket: 899",
+        "Ticket-899",
+        "fixed in (#899)",
+    ):
         _expect(find_project_text("a.ts", line) != [], f"missed {line!r}")
 
 
 def test_the_fork_is_found_in_any_case() -> None:
-    for line in ("as the fork does", "The Fork's tsconfig", "the fork’s copy"):
+    for line in (
+        "as the fork does",
+        "The Fork's tsconfig",
+        "the fork’s copy",
+        "the  fork",
+        "the forks",
+        "this fork",
+        "our fork",
+        "(fork 6379f9c44)",
+    ):
         _expect(find_project_text("a.ts", line) != [], f"missed {line!r}")
 
 
 def test_ordinary_text_passes() -> None:
-    for line in ("1042 entries", "forkSha: string", "a fork of the item", "ticketed"):
+    for line in ("1042 entries", "forkSha: string", "a fork of the item", "ticketed", "color: #123456", "fork()"):
         _expect(find_project_text("a.ts", line) == [], f"flagged {line!r}")
 
 
@@ -105,22 +144,34 @@ def _git(repo: Path, *args: str) -> None:
     subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
 
 
+_TEMP_DIRS: list[Path] = []
+
+
 def _fork_with(files: dict[str, str]) -> Path:
+    """A committed temp repo; `_run` pins it at its HEAD unless given a lock."""
     repo = Path(tempfile.mkdtemp(prefix="project-text-selftest-"))
+    _TEMP_DIRS.append(repo)
     _git(repo, "init", "-q")
     for rel, text in files.items():
         path = repo / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8", newline="\n")
     _git(repo, "add", "-A")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x")
     return repo
 
 
-def _run(fork_root: Path) -> tuple[int, str]:
+def _run(fork_root: Path, lock_path: Path | None = None) -> tuple[int, str]:
     import io
 
+    if lock_path is None:
+        lock_dir = Path(tempfile.mkdtemp(prefix="project-text-lock-"))
+        _TEMP_DIRS.append(lock_dir)
+        lock_path = lock_dir / "lock.json"
+        head = subprocess.run(["git", "-C", str(fork_root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        lock_path.write_text(f'{{"commit": "{head}"}}', encoding="utf-8")
     o, e = io.StringIO(), io.StringIO()
-    return main(fork_root, out=o, err=e), o.getvalue() + e.getvalue()
+    return main(fork_root, lock_path, out=o, err=e), o.getvalue() + e.getvalue()
 
 
 def test_main_fails_on_a_tab_file_only() -> None:
@@ -146,6 +197,16 @@ def test_main_passes_a_clean_tab() -> None:
     _expect(rc == 0, f"rc {rc}: {text}")
 
 
+def test_main_refuses_a_fork_not_at_the_pin() -> None:
+    fork = _fork_with({"ui/features/upgrades/run.ts": "// runs each candidate\n"})
+    lock = fork.parent / f"{fork.name}-lock.json"
+    _TEMP_DIRS.append(lock)
+    lock.write_text('{"commit": "0000000000000000000000000000000000000000"}', encoding="utf-8")
+    rc, text = _run(fork, lock)
+    _expect(rc == 2, f"rc {rc}: {text}")
+    _expect("pins 0000000" in text, text)
+
+
 def test_main_skips_when_the_fork_is_absent() -> None:
     rc, text = _run(Path(tempfile.gettempdir()) / "no-such-fork-project-text")
     _expect(rc == 0, f"rc {rc}: {text}")
@@ -158,18 +219,26 @@ TESTS = [
     test_a_hit_names_its_file_and_line,
     test_main_fails_on_a_tab_file_only,
     test_main_passes_a_clean_tab,
+    test_main_refuses_a_fork_not_at_the_pin,
     test_main_skips_when_the_fork_is_absent,
 ]
 
 
 def self_test() -> int:
     failed = 0
-    for t in TESTS:
-        try:
-            t()
-        except Exception as e:  # a crash is a failure too
-            failed += 1
-            print(f"  FAIL {t.__name__}: {e}", file=sys.stderr)
+    try:
+        for t in TESTS:
+            try:
+                t()
+            except Exception as e:  # a crash is a failure too
+                failed += 1
+                print(f"  FAIL {t.__name__}: {e}", file=sys.stderr)
+    finally:
+        for path in _TEMP_DIRS:
+            if path.is_dir():
+                shutil.rmtree(path, ignore_errors=True)
+            else:
+                path.unlink(missing_ok=True)
     if failed:
         print(f"check_fork_project_text.py self-test: {failed} of {len(TESTS)} failed", file=sys.stderr)
         return 1

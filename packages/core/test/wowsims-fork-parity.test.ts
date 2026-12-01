@@ -912,8 +912,9 @@ describe.runIf(canRunForkSide)("wowsims-fork-parity (E-W3)", () => {
         SIM_ORDER: forkSlots.SIM_ORDER,
         rankUpgrades: tracedRank(forkRank.rankUpgrades),
         RecordedGearSource: forkGearSource.RecordedGearSource,
-        // Replays recordings by the fork's own sim key, so a key that
-        // drifted from this repo's misses. The fork's runner must also read
+        // Replays the recordings stored above, looked up by the same fork
+        // `simCacheKey` that stored them, as the fork's deleted test runner
+        // did. A request the recordings lack throws. The runner must also read
         // stats (ticket 830). A 0% hit read gives ret its whole hit cap as
         // budget, so the fork's repairs value hit at full weight, as this
         // repo's engine does.

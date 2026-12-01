@@ -966,9 +966,9 @@ this repo. The two comments, word for word as the fork held them at
 The tab loads one EP-weight file per spec, chosen by `epWeightsFileFor` in
 the fork's `model/data/data.ts`. Nothing in the fork ever imported
 `balance-p1` to `balance-p4`, `mage-p2`, `shadow-p3`, `enh-p3` or
-`warrior-p2`. They were copied in on 2026-08-25 with every file
-`data/presets/ep-weights-by-phase.json` names, though the tab never chose a
-file by phase. The owner, on 2026-12-01, of the eight: "i dont know why we
+`warrior-p2`. They were copied in on 2026-08-25 (fork `35c055922`) with
+every phase file `data/presets/ep-weights-by-phase.json` named then except
+ret's P3, though the tab never chose a file by phase. The owner, on 2026-12-01, of the eight: "i dont know why we
 would be adding something like that." Fork `991bcafa3` deletes them and
 their rows leave the table above. Their sources under `data/presets/` stay:
 this repo's engine picks a file by phase from that map
