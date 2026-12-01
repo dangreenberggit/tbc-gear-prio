@@ -168,7 +168,8 @@ Check 2 (files the change names or hands to):
 | `docs/workflow.md` § The loop, step 1                       | agrees                                                                                                   |
 | `AGENTS.md` § Spawning (`node --version` in the same call)  | clash, older than this branch: see Notes                                                                 |
 
-Check 3 (trial run): none yet, so this stays open. `pnpm wt:sync` runs from
+Check 3 (trial run): run 2026-12-01 and passed; the record is in
+`docs/reviews/chore-wt-sync-doc.md` § Check 3. The plan as written before: `pnpm wt:sync` runs from
 the main checkout's `package.json` and outside the sandbox only after the
 merge and the owner's settings line, as with `wt:commit`
 (`feat-wt-commit.md` § Notes). Trial to run then: a throwaway pair whose
