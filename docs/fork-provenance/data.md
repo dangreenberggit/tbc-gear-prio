@@ -1,9 +1,9 @@
 # Data copy provenance
 
-The fork's `ui/features/upgrades/model/data/` folder holds 22 JSON files.
-Each one is a byte-for-byte copy of a file this repo owns: 21 EP-weight
+The fork's `ui/features/upgrades/model/data/` folder holds 14 JSON files.
+Each one is a byte-for-byte copy of a file this repo owns: 13 EP-weight
 copies and `tier-exchange.json`, the tier-token and Sunmote exchange file.
-The folder holds no other item data. The table below lists all 22 files.
+The folder holds no other item data. The table below lists all 14 files.
 `python scripts/sync_fork_universes.py --check` (`pnpm fork-universes:check`,
 part of `pnpm verify`) compares each copy with its source byte for byte, and
 fails on any JSON file in that folder that the table does not list.
@@ -30,23 +30,15 @@ describe the tree as it was when they ran.
 | `ret-p2.ep-weights.json`           | `data/presets/ret/p2.ep-weights.json`           |
 | `feral-p1.ep-weights.json`         | `data/presets/feral/p1.ep-weights.json`         |
 | `balance-fallback.ep-weights.json` | `data/presets/balance/fallback.ep-weights.json` |
-| `balance-p1.ep-weights.json`       | `data/presets/balance/p1.ep-weights.json`       |
-| `balance-p2.ep-weights.json`       | `data/presets/balance/p2.ep-weights.json`       |
-| `balance-p3.ep-weights.json`       | `data/presets/balance/p3.ep-weights.json`       |
-| `balance-p4.ep-weights.json`       | `data/presets/balance/p4.ep-weights.json`       |
 | `hunter-fallback.ep-weights.json`  | `data/presets/hunter/fallback.ep-weights.json`  |
 | `hunter-sv-p1.ep-weights.json`     | `data/presets/hunter/sv-p1.ep-weights.json`     |
 | `mage-fallback.ep-weights.json`    | `data/presets/mage/fallback.ep-weights.json`    |
-| `mage-p2.ep-weights.json`          | `data/presets/mage/p2.ep-weights.json`          |
 | `shadow-fallback.ep-weights.json`  | `data/presets/shadow/fallback.ep-weights.json`  |
-| `shadow-p3.ep-weights.json`        | `data/presets/shadow/p3.ep-weights.json`        |
 | `rogue-fallback.ep-weights.json`   | `data/presets/rogue/fallback.ep-weights.json`   |
 | `ele-fallback.ep-weights.json`     | `data/presets/ele/fallback.ep-weights.json`     |
 | `enh-fallback.ep-weights.json`     | `data/presets/enh/fallback.ep-weights.json`     |
-| `enh-p3.ep-weights.json`           | `data/presets/enh/p3.ep-weights.json`           |
 | `warlock-fallback.ep-weights.json` | `data/presets/warlock/fallback.ep-weights.json` |
 | `warrior-fallback.ep-weights.json` | `data/presets/warrior/fallback.ep-weights.json` |
-| `warrior-p2.ep-weights.json`       | `data/presets/warrior/p2.ep-weights.json`       |
 | `warrior-arms-p3.ep-weights.json`  | `data/presets/warrior/arms-p3.ep-weights.json`  |
 | `tier-exchange.json`               | `data/two-hop/tier-exchange.json`               |
 
@@ -968,3 +960,60 @@ this repo. The two comments, word for word as the fork held them at
 `model/pool_source.cells.fixture.json`:
 
 > Per spec-phase pool sizes under the heroic five-man policies and BiS-tagged rows (include pool). Measured once by an independent Python script, measure_pool_rule.py, that applied the pool rule to db.json. The script is not committed: it is in the outer repo's main checkout, in the gitignored stage folder .scratch/stage-gate/tab-wowsims-items/poolrule/. To re-pin after db.json, the presets or the pool rule change: run pool_source.test.ts, and before copying the sizes the TypeScript pool gives, list the item ids each changed cell gained or lost (testing/db_pool.ts dbPoolFor) and check each one against db.json and the rule in pool_source.ts. A size copied without that check pins whatever the code does. 2026-10-18, ticket 686 (every preset of the tag phase counts as a BiS set): bisRows re-pinned for ret-p3, ret-p4 and ret-p5 (+1, 28485), feral-p2 (+5, the Alt 6% and Alt 9% sets: 30222, 30223, 30229, 30230, 30834) and shadow-p2 (+8, its pre-raid set: 25295, 28245, 28555, 30832, 31166, 31199, 31201, 31225); no other cell changed and no item lost its tag. 2026-10-25, wowsims catch-up to upstream cec2a7b68 (db.json and missing_effects_auto_gen.ts changed): every cell lost the six old Hallow's End ring ids upstream removed from db.json (33957, 33958, 33959, 34073, 34074, 34075), and ret and warrior also lost the old Horseman's Helm 33808; at phases 3-5 every cell gained the re-issued phase-3 rings (281907, 281911, 281915), ret and warrior also the re-issued helm 281919; ele-p4, ele-p5, enh-p4 and enh-p5 gained 33507 Stonebreaker's Totem (phase 4), which upstream took off the missing-effects list, and it is a BiS row for enh-p4 and enh-p5. The re-issued Horseman's Blade 281923 stays out: upstream lists its effect as missing, as it did for the old id 38175. The 21 weapons upstream moved from main hand to one hand changed no cell. Lists made by running selectPool over the old and the new db.json and missing-effects lists; the old run reproduced every committed cell. 2026-11-06, ticket 804 (phase 1 had no pinned cell): the 11 phase-1 cells were measured by the same script (2026-10-17, it measured the first 44 cells), copied into the gitignored 452d stage folder. Edits to the copy: REPO and PAIR set to the checkout path; the check that MISSING_ITEM_EFFECTS has 450 ids replaced by a print (it has 449); ticket 686's rule (no preset name filter for BiS sets); a cell with no data/universes file reads an empty universe, which changes only the script's comparison columns, not the pool sizes; PHASES = (1, 2, 3, 4, 5). Command: python3 -I measure_pool_rule.py --picker --default-run. Before PHASES gained 1, it reproduced all 44 committed cells. Phase-1 cells as exclude/include/bisRows: balance-p1 395/435/25; ele-p1 468/520/28; enh-p1 478/531/26; feral-p1 394/435/33; hunter-p1 438/489/36; mage-p1 297/327/28; ret-p1 507/564/26; rogue-p1 390/431/28; shadow-p1 313/342/25; warlock-p1 303/335/35; warrior-p1 553/615/32. 2026-11-12, ticket 753 (the pool offers once each group of items db.json describes the same in every field but the id): every cell, under both policies, lost 28379 Sergeant's Heavy Cape and 28380 Sergeant's Heavy Cloak, whose db.json records equal those of 28378 and 28377 but the id; no cell gained an item and no bisRows changed. Lists made by running the old and the new selectPool over the same db.json.
+
+## Eight unused EP-weight copies removed, 2026-12-01
+
+The tab loads one EP-weight file per spec, chosen by `epWeightsFileFor` in
+the fork's `model/data/data.ts`. Nothing in the fork ever imported
+`balance-p1` to `balance-p4`, `mage-p2`, `shadow-p3`, `enh-p3` or
+`warrior-p2`. They were copied in on 2026-08-25 (fork `35c055922`) with
+every phase file `data/presets/ep-weights-by-phase.json` named then except
+ret's P3, though the tab never chose a file by phase. The owner, on 2026-12-01, of the eight: "i dont know why we
+would be adding something like that." Fork `991bcafa3` deletes them and
+their rows leave the table above. Their sources under `data/presets/` stay:
+this repo's engine picks a file by phase from that map
+(`packages/core/src/ep-weights.ts`).
+
+Verify:
+
+```bash
+pnpm fork-universes:check                      # 14 bundled copies byte-match
+```
+
+## EP-weight sources re-pinned to wowsims `24606be6b`, 2026-12-01
+
+The tab goes to wowsims/tbc-new as a pull request. The owner, on 2026-12-01:
+"ticket numbers and "the fork" have no place in the code whatosever". Eleven
+of the 13 bundled EP-weight copies named the fork's folder in `source`
+(`tbc-new-fork ui/specs/...`) and pinned a commit wowsims does not have: nine
+pinned `282d7b77c` (on `origin/feat/upgrades-tab` only),
+`warrior-arms-p3` pinned `786a08f96` and `hunter-sv-p1` pinned `b603564ee`.
+Their sources under `data/presets/` now say `wowsims/tbc-new` and pin
+`24606be6bae2601e5ca3985431c8c1da2ab422c0`, wowsims `master` and the pull
+request's base, like `feral-p1` and `ret-p2` (pin `8aa378b3`, also on wowsims
+`master`). `python scripts/sync_fork_universes.py --write` reported 11
+refreshed, 3 already matching. In each copy only the `source` and `pin` lines
+changed; no weight, label or note did.
+
+Checked at `24606be6b` before the edit: every named symbol exists there with
+the same label; the fork's `ui/specs/` equals wowsims `master`
+(`git -C vendor/tbc-new-fork diff --stat upstream/master HEAD -- ui/specs`
+prints nothing), so `pnpm ep-presets:check` compares each copy with
+`24606be6b`'s numbers; and each note's `spec.ts` and `presets.ts` line still
+holds. The nine `data/presets/` files that are not bundled keep their old
+source and pin. `pnpm fork-project-text:check` now fails on `tbc-new-fork`.
+
+Each universe records the `pin` of the EP file it was built with
+(`epWeights.pin`, `scripts/assemble_universe.py:2120-2123`), so the 18
+universes built from the nine re-pinned `fallback` files were rebuilt with
+`pnpm universe:assemble`: ele, hunter, rogue and warlock p2 to p5, enh-p2 and
+shadow-p2. In each `.json` and `.report.json` that one line is the only
+change (36 files, 36 lines each way).
+
+Verify:
+
+```bash
+pnpm ep-presets:check                          # 22 files match the fork symbols they name
+pnpm fork-universes:check                      # 14 bundled copies byte-match
+pnpm fork-project-text:check                   # no tab file names tbc-new-fork
+```

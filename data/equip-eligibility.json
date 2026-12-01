@@ -1,8 +1,7 @@
 {
-  "_comment": "GENERATED -- do not hand-edit. Per-spec equip eligibility computed by the fork's own canEquipItem over its own db.json. Regenerate via the fork exporter at ui/features/upgrades/tools/; scripts/check_equip_eligibility.py re-runs it and diffs on every pnpm verify.",
+  "_comment": "GENERATED -- do not hand-edit. Per-spec equip eligibility computed by canEquipItem over assets/database/db.json. Regenerate with the exporter at ui/features/upgrades/tools/.",
   "generatedFrom": {
-      "repo": "dangreenberggit/tbc-new",
-      "commit": "60a4735ea1112760fb1d9a175d8e79373647b1a0",
+      "commit": "f47726030257b14c540a04cd7ce682219ea85811",
       "source": "ui/sim/proto/items.ts canEquipItem over assets/database/db.json"
   },
   "itemCount": 8253,
