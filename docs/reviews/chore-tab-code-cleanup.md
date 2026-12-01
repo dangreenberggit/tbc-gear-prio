@@ -114,12 +114,7 @@ layout: skipped -- the fork's built dist/ is absent
 
 ## Open for the owner
 
-P3 is not fixed and has no row below, because a deferral needs the owner's
-agreement. Removing `tbc-new-fork` and the fork-only pins from the EP-weight
-copies means re-pinning 11 sources under `data/presets/` to a wowsims
-commit and syncing the copies. That is a data change, not a rewording.
-Recommendation: a ticket for that re-pin, then add `tbc-new-fork` to the
-check's pattern.
+Nothing. P3 was fixed in round 2 below.
 
 ## Notes
 
@@ -127,8 +122,8 @@ check's pattern.
   (the Bulk tab, the gear picker, the sim) and renames `upstream*` imports
   to `sim*`. The owner named ticket numbers and "the fork", not "upstream";
   the rewording keeps each comment true for a wowsims reader.
-- The fork branch is on origin at `f47726030` (`git ls-remote`), so the lock
-  now says `pushed: true`.
+- After round 1 the fork branch was on origin at `f47726030` (`git ls-remote`), so the lock
+  said `pushed: true`. Each later re-pin sets it false until the push.
 
 ## Disposition
 
@@ -151,3 +146,40 @@ Machine-readable for `pnpm land` / `merge-ready`. Disposition is exactly
 | S2  | Standards   | fixed       | The check now calls `require_pinned_fork`; self-test `test_main_refuses_a_fork_not_at_the_pin`. Tracked-only stays: a fork file must be committed before a re-pin anyway |
 | S3  | Standards   | fixed       | Self-test removes its temp folders; fix check counted none left                                                                                                          |
 | S4  | Standards   | fixed       | Docstring names what the pattern misses                                                                                                                                  |
+| P3  | Spec        | fixed       | Round 2: fork `0ff822af2` re-sources the 11 copies from wowsims `24606be6b`; main `594e0d6a` re-pins; the check now fails on `tbc-new-fork`                              |
+
+## Round 2 — P3 fixed
+
+Diffed against: main `0b9f1231..594e0d6a` and fork `f47726030..0ff822af2`;
+the fix below is fork `eacdd46f8`, re-pinned in the main commit after
+`594e0d6a`.
+
+The change: the 11 sources under `data/presets/` now say
+`"source": "wowsims/tbc-new ..."` and pin `24606be6b`; the fork copies were
+synced with `scripts/sync_fork_universes.py --write`. Weights, labels and
+notes did not change. The 18 universes that record the fallback EP pin were
+rebuilt (only `epWeights.pin` moved). `scripts/check_fork_project_text.py`
+fails on `tbc-new-fork`, test-first. Account and checks:
+`docs/fork-provenance/data.md` § EP-weight sources re-pinned to wowsims
+`24606be6b`, 2026-12-01.
+
+Reviewer: one fresh agent with no memory of writing the change. Full report:
+the pair's `.scratch/agent-reports/2026-12-01-general-task-review-ep-repin.md`.
+It found the weights, labels and every note true at `24606be6b`, no shipped
+fork file naming `tbc-new-fork`, every shipped `pin` an ancestor of
+`upstream/master`, and only the predicted fields moved in the regenerated
+files.
+
+- **R2-1.** Two shipped test files set `forkSha: 'cb561067'`
+  (`hooks/useFixtureWindowHooks.test.tsx:13`, `utils/fixture.test.ts:10`),
+  a commit only the fork has. The tests only need a non-empty string
+  (`utils/fixture.ts:53`).
+- **R2-2.** No check stops a future bundled `pin` from naming a fork-only
+  commit.
+
+## Disposition (round 2)
+
+| ID   | Axis        | Disposition | Ticket / note                                                                      |
+| ---- | ----------- | ----------- | ---------------------------------------------------------------------------------- |
+| R2-1 | Adversarial | fixed       | Fork `eacdd46f8` uses the made-up value `abc1234`; both test files pass (11 tests) |
+| R2-2 | Adversarial | defer       | `.scratch/carry-forward/issues/904-check-bundled-ep-pins-are-wowsims-commits.md`   |
