@@ -6,7 +6,7 @@
   "d7Note": "D7 eligibility implemented in assemble_universe.py.",
   "epWeights": {
     "path": "data/presets/rogue/fallback.ep-weights.json",
-    "pin": "282d7b77c6f45f070b92d82b84bbb934c5dd3678"
+    "pin": "24606be6bae2601e5ca3985431c8c1da2ab422c0"
   },
   "entries": [
     {

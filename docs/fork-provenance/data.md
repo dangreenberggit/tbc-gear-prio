@@ -979,3 +979,41 @@ Verify:
 ```bash
 pnpm fork-universes:check                      # 14 bundled copies byte-match
 ```
+
+## EP-weight sources re-pinned to wowsims `24606be6b`, 2026-12-01
+
+The tab goes to wowsims/tbc-new as a pull request. The owner, on 2026-12-01:
+"ticket numbers and "the fork" have no place in the code whatosever". Eleven
+of the 13 bundled EP-weight copies named the fork's folder in `source`
+(`tbc-new-fork ui/specs/...`) and pinned a commit wowsims does not have: nine
+pinned `282d7b77c` (on `origin/feat/upgrades-tab` only),
+`warrior-arms-p3` pinned `786a08f96` and `hunter-sv-p1` pinned `b603564ee`.
+Their sources under `data/presets/` now say `wowsims/tbc-new` and pin
+`24606be6bae2601e5ca3985431c8c1da2ab422c0`, wowsims `master` and the pull
+request's base, like `feral-p1` and `ret-p2` (pin `8aa378b3`, also on wowsims
+`master`). `python scripts/sync_fork_universes.py --write` reported 11
+refreshed, 3 already matching. In each copy only the `source` and `pin` lines
+changed; no weight, label or note did.
+
+Checked at `24606be6b` before the edit: every named symbol exists there with
+the same label; the fork's `ui/specs/` equals wowsims `master`
+(`git -C vendor/tbc-new-fork diff --stat upstream/master HEAD -- ui/specs`
+prints nothing), so `pnpm ep-presets:check` compares each copy with
+`24606be6b`'s numbers; and each note's `spec.ts` and `presets.ts` line still
+holds. The nine `data/presets/` files that are not bundled keep their old
+source and pin. `pnpm fork-project-text:check` now fails on `tbc-new-fork`.
+
+Each universe records the `pin` of the EP file it was built with
+(`epWeights.pin`, `scripts/assemble_universe.py:2120-2123`), so the 18
+universes built from the nine re-pinned `fallback` files were rebuilt with
+`pnpm universe:assemble`: ele, hunter, rogue and warlock p2 to p5, enh-p2 and
+shadow-p2. In each `.json` and `.report.json` that one line is the only
+change (36 files, 36 lines each way).
+
+Verify:
+
+```bash
+pnpm ep-presets:check                          # 22 files match the fork symbols they name
+pnpm fork-universes:check                      # 14 bundled copies byte-match
+pnpm fork-project-text:check                   # no tab file names tbc-new-fork
+```

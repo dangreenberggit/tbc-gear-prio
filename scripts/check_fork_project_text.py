@@ -5,13 +5,13 @@ The tab goes to wowsims/tbc-new as a pull request. The owner, on 2026-12-01:
 "ticket numbers and "the fork" have no place in the code whatosever." This
 reads every tracked file the tab added in `vendor/tbc-new-fork` and fails on a
 ticket reference ("ticket 899", "tickets 897, 898", "ticket #12", "ticket: 899",
-"(#899)"), on "the fork", "this fork" or "our fork", or on a fork commit
-("fork 6379f9c44").
+"(#899)"), on "the fork", "this fork" or "our fork", on a fork commit
+("fork 6379f9c44"), or on the clone's folder name "tbc-new-fork".
 
 It reads one line at a time, so a phrase split across a line break passes. It
-does not flag "tbc-new-fork": the bundled EP-weight copies still name it in
-their "source" field, and fixing those means re-pinning their sources in
-data/presets (docs/reviews/chore-tab-code-cleanup.md, P3).
+does not check that a "pin" names a wowsims commit; the bundled EP-weight
+copies' pins are wowsims commits since their sources were re-pinned
+(docs/fork-provenance/data.md).
 
 Skips cleanly (exit 0) when vendor/tbc-new-fork is absent, like the other fork
 checks; scripts/verify_fork_guard.mjs decides whether an absent fork is allowed.
@@ -48,7 +48,8 @@ PROJECT_TEXT = re.compile(
     r"\btickets?\b[\s:#-]*\d"
     r"|\(#\d+\)"
     r"|\b(?:the|this|our)\s+forks?\b"
-    r"|\bfork\s+[0-9a-f]{7,40}\b",
+    r"|\bfork\s+[0-9a-f]{7,40}\b"
+    r"|\btbc-new-fork\b",
     re.IGNORECASE,
 )
 
@@ -126,12 +127,22 @@ def test_the_fork_is_found_in_any_case() -> None:
         "this fork",
         "our fork",
         "(fork 6379f9c44)",
+        '"source": "tbc-new-fork ui/specs/druid/balance/presets.ts PreRaidEPWeights",',
+        "TBC-New-Fork",
     ):
         _expect(find_project_text("a.ts", line) != [], f"missed {line!r}")
 
 
 def test_ordinary_text_passes() -> None:
-    for line in ("1042 entries", "forkSha: string", "a fork of the item", "ticketed", "color: #123456", "fork()"):
+    for line in (
+        "1042 entries",
+        "forkSha: string",
+        "a fork of the item",
+        "ticketed",
+        "color: #123456",
+        "fork()",
+        '"source": "wowsims/tbc-new ui/specs/druid/feralcat/presets.ts P1_EP_PRESET",',
+    ):
         _expect(find_project_text("a.ts", line) == [], f"flagged {line!r}")
 
 

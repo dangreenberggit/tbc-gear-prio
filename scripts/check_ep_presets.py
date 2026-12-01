@@ -58,8 +58,10 @@ PRESETS_DIR = ROOT / "data/presets"
 # is at least seven orders of magnitude above this.
 TOLERANCE = 1e-9
 
-# Two prefixes are in use and both name this same fork: files transcribed
-# before the fork existed say "wowsims/tbc-new", later ones "tbc-new-fork".
+# Two prefixes are in use and both name this same fork. The bundled copies say
+# "wowsims/tbc-new", because the tab ships to wowsims and must not name the
+# fork (docs/fork-provenance/data.md, 2026-12-01); some files that are not
+# bundled still say "tbc-new-fork".
 SOURCE_RE = re.compile(
     r"^(?:wowsims/tbc-new|tbc-new-fork)\s+(?P<path>\S+\.ts)\s+(?P<symbol>\w+)$"
 )
