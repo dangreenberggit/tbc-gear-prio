@@ -104,8 +104,7 @@ files: `docs/agents/known-traps.md` § Before editing a ported engine file and
 - **Merge `dev` in.** Run `pnpm wt:sync <name>`, sent as plain text like
   `wt:commit`: `git -C <pair> merge dev` fails in the sandbox for the same
   reason. It runs `git merge --no-edit refs/heads/dev` in the pair's main
-  half (a fast-forward when the branch has no commits of its own) and prints
-  one line. It takes the pair name and nothing else. It refuses a name that
+  half (a fast-forward when the branch has no commits of its own). It takes the pair name and nothing else. It refuses a name that
   is not a registered pair, a detached HEAD, and uncommitted or untracked
   files. On a conflict it prints git's `CONFLICT` lines and leaves the merge
   in progress; run while a merge is in progress, it refuses and names the
@@ -120,9 +119,9 @@ files: `docs/agents/known-traps.md` § Before editing a ported engine file and
   cannot resolve a conflict, stop and report it to whoever sent you.
   `wt:sync` touches only the main half: the fork clone's `.git/worktrees` is writable
   in the sandbox, so `git -C <pair>/vendor/tbc-new-fork ...` runs as it is.
-  It runs outside the sandbox only once `"pnpm wt:sync *"` is in
-  `sandbox.excludedCommands` of `~/.claude_router/settings.json`, which the
-  owner adds; until then it fails inside it as `git merge` does.
+  It leaves the sandbox through the `"pnpm wt:sync *"` entry in
+  `sandbox.excludedCommands` of `~/.claude_router/settings.json` (added
+  2026-12-01).
 - **Fork commits.** Commit with `git -C <pair>/vendor/tbc-new-fork`, then
   re-pin the pair's lock. § Re-pin after a fork change has the full cycle.
 - **Live tab.** One session at a time runs it. In `.claude/launch.json` and
