@@ -844,9 +844,6 @@ async function loadForkEngine() {
   const forkSimRunner = await import(
     pathToFileURL(join(forkEngineDir, "seams/sim-runner.ts")).href
   );
-  const forkRecordedSimRunner = await import(
-    pathToFileURL(join(forkTestingDir, "recorded_sim_runner.ts")).href
-  );
   const forkStore = await import(
     pathToFileURL(join(forkEngineDir, "seams/store.ts")).href
   );
@@ -866,7 +863,6 @@ async function loadForkEngine() {
     forkSlots,
     forkGearSource,
     forkSimRunner,
-    forkRecordedSimRunner,
     forkStore,
     forkStats,
     forkItems,
@@ -896,7 +892,6 @@ describe.runIf(canRunForkSide)("wowsims-fork-parity (E-W3)", () => {
       forkSlots,
       forkGearSource,
       forkSimRunner,
-      forkRecordedSimRunner,
       forkStore,
       forkStats,
       forkItems,
@@ -917,12 +912,25 @@ describe.runIf(canRunForkSide)("wowsims-fork-parity (E-W3)", () => {
         SIM_ORDER: forkSlots.SIM_ORDER,
         rankUpgrades: tracedRank(forkRank.rankUpgrades),
         RecordedGearSource: forkGearSource.RecordedGearSource,
-        // The fork's runner must read stats (ticket 830). A 0% hit read
-        // gives ret its whole hit cap as budget, so the fork's repairs value
-        // hit at full weight, as this repo's engine does.
-        RecordedSimRunner: class
-          extends forkRecordedSimRunner.RecordedSimRunner
-        {
+        // Replays recordings by the fork's own sim key, so a key that
+        // drifted from this repo's misses. The fork's runner must also read
+        // stats (ticket 830). A 0% hit read gives ret its whole hit cap as
+        // budget, so the fork's repairs value hit at full weight, as this
+        // repo's engine does.
+        RecordedSimRunner: class {
+          constructor(
+            private readonly simVersion: string,
+            private readonly recordings: ReadonlyMap<string, unknown>
+          ) {}
+          version() {
+            return Promise.resolve(this.simVersion);
+          }
+          run(req: unknown, opts: unknown) {
+            const key = forkSimRunner.simCacheKey(req, this.simVersion, opts);
+            const hit = this.recordings.get(key);
+            if (!hit) throw new Error(`no recording for sim key ${key}`);
+            return Promise.resolve(hit);
+          }
           computeStats() {
             return Promise.resolve({
               stats: [],
