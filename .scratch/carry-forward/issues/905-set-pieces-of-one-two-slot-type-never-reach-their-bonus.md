@@ -13,8 +13,9 @@ pieces' rows, as if the set had no bonus in reach.
 
 The cause is `selectAddedPieces` in
 `vendor/tbc-new-fork/ui/features/upgrades/model/engine/set-value.ts`. It
-keys each candidate to one sim slot (`slotIndexForPoolEntry`, the first
-slot the pool slot maps to) and keeps the best candidate per slot. Two
+keys each candidate to one sim slot (`slotIndexForPoolEntry` in
+`set-reach.ts`, the first slot the pool slot maps to) and keeps the best
+candidate per slot. Two
 rings both key to finger1, so only one survives and the set reaches one
 piece: `insufficient-pieces`.
 
@@ -26,8 +27,7 @@ for 462 and no bonus-gear sim. The worked case is 511-A3R in
 A test pinned this limit until 2026-12-02: fork
 `ui/features/upgrades/model/rank_set_bonus_gear.test.ts`, "two set rings
 key to one slot, so their 2pc is out of reach". It was deleted because it
-would fail on the fix, and this ticket now holds the record. The 511-A3R
-`Test:` line still names it.
+would fail on the fix, and this ticket now holds the record.
 
 Which TBC sets in the tab's pool have two pieces of one two-slot type is
 unverified.
