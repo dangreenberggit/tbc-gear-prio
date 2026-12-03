@@ -438,7 +438,7 @@ Test: `vendor/tbc-new-fork/ui/features/upgrades/model/engine/set-potential.test.
 **502-F (OFF):** the 490-B ranking with Set potential off sorts on
 `deltaDps`: chest, head, shoulder (100), neutral legs 8289 and hands 10140
 (`120 − 100 − 50 = −30`), then Malorne hands and legs (−50).
-Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_piece_stats.test.ts`, "with Set potential off, set rows sort on deltaDps alone".
+Test: none for this ranking since 2026-12-02, when the rank test was cut as a repeat. The rule (Set potential off sorts on `deltaDps`) is tested at `vendor/tbc-new-fork/ui/features/upgrades/model/engine/view.test.ts`, "set credit reorders the rows".
 
 **502-G (a worn bonus below the gate; rewritten for ticket 512):** the
 490 geometry with the Thunderheart 2pc worth 2 and Malorne 2pc 40, 4pc 30.
@@ -952,7 +952,7 @@ Test: `vendor/tbc-new-fork/ui/features/upgrades/model/engine/set-potential.test.
 Concentration 462 rings 19893 and 19905, own value 100, model 2pc 40.
 `selectPackage` keys both to finger1, so the set reaches 1 piece: one
 `insufficient-pieces` entry at 2, no step gear.
-Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_bonus_gear.test.ts`, "two set rings key to one slot, so their 2pc is out of reach".
+Test: none since 2026-12-02. The test pinned this limit, so it would have failed on the fix; the limit is ticket 905.
 
 ## The set screen in record mode
 
