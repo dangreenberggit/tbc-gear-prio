@@ -205,19 +205,18 @@ git -C vendor/tbc-new-fork diff --name-only --diff-filter=A 24606be6b 60a4735ea 
 
 ### Dev pieces that stay inside the tab's folder
 
-- `ui/features/upgrades/tools/export_equip_eligibility.mts`, `headless.mts`,
-  `hooks.mjs`, `register.mjs` and `README.md`: the exporter imports fork
-  modules through the fork's `tsconfig.json` path aliases, which `tsx` resolves
-  from the fork's working directory.
 - `ui/features/upgrades/model/data/.gitattributes`: git reads it only inside
   the fork.
 - The dev code compiled into the tab (`utils/dev_flags.ts`, `utils/fixture.ts`,
-  `hooks/useFixtureWindowHooks.ts`, `utils/run_fn_for_flags.ts`, `model/replay_run.ts`,
-  `components/DevTools/`, `components/CandidateCapPicker/`): the gates load
-  recorded rankings into the page through these hooks. The replay link and the
-  file-upload box have no caller; the owner ruled "Unused dev features: ignore
-  them", so they stay as they are. The two `model/engine/fixtures/*.ts` files,
-  also without a caller, were deleted in ticket 887 (2026-11-20).
+  `hooks/useFixtureWindowHooks.ts`, `components/DevTools/`,
+  `components/CandidateCapPicker/`): the gates load recorded rankings into the
+  page through these hooks, and the desktop gate sets the candidate cap. The
+  file-upload box has no caller; the owner ruled "Unused dev features: ignore
+  them", so it stays as it is. The two `model/engine/fixtures/*.ts` files,
+  also without a caller, were deleted in ticket 887 (2026-11-20). The replay
+  runner (`model/replay_run.ts`, `utils/run_fn_for_flags.ts`) and the
+  `upgrades-runner` and `&iterations=` link flags had no caller either, and
+  were deleted on 2026-12-05.
 
 ### Moved to this repo
 
@@ -225,7 +224,10 @@ The browser test scripts `test-tab-harness.mjs`, `test-layout.mjs`,
 `test-review.mjs`, `test-stop.mjs`, the desktop driver `run-tab-cdp.mjs`, the
 fixture plugin (`tools/vite/tab_fixtures.mts`, now `tab_fixtures.mjs`) and a
 Vite config that wraps upstream's (`vite.config.mjs`) are in
-`scripts/tab-harness/`. The two records of ported files are
+`scripts/tab-harness/`. The equip-eligibility exporter, once
+`ui/features/upgrades/tools/`, is in `scripts/equip-eligibility/` (2026-12-05);
+it runs with the fork root as its working directory, because `tsx` resolves
+the fork's `tsconfig.json` path aliases from there. The two records of ported files are
 `docs/fork-provenance/engine.md` and `docs/fork-provenance/data.md`. The dev
 server that serves the fixture index runs from the fork root with
 `--config ../../scripts/tab-harness/vite.config.mjs`.

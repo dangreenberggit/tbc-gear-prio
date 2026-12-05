@@ -1,0 +1,16 @@
+{
+  "extends": "../../vendor/tbc-new-fork/tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "../..",
+    "typeRoots": ["../../vendor/tbc-new-fork/node_modules/@types"],
+    "types": ["node"]
+  },
+  "include": [
+    "*.mts",
+    "*.mjs",
+    "../../vendor/tbc-new-fork/ui/types/i18n-loader.d.ts",
+    "../../vendor/tbc-new-fork/node_modules/vite/client.d.ts"
+  ],
+  "exclude": []
+}

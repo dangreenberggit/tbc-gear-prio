@@ -383,9 +383,9 @@ def _equip_eligibility() -> dict[str, frozenset[int]]:
     mis-ported, so borrowing the constants alone would have left the same class
     of drift in place.
 
-    So the decision is borrowed instead of the data. The fork exporter at
-    ui/features/upgrades/tools/export_equip_eligibility.mts
-    runs the real canEquipItem over the fork's own db and writes this file;
+    So the decision is borrowed instead of the data. The exporter at
+    scripts/equip-eligibility/export_equip_eligibility.mts
+    runs the fork's real canEquipItem over the fork's own db and writes this file;
     check_equip_eligibility.py re-runs it at the pin and diffs on every
     `pnpm verify`, so a fork-side rule change lands as a failed check rather
     than a wrong pool listing.
