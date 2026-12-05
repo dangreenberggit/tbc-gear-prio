@@ -1,8 +1,8 @@
-Status: blocked
+Status: claimed
 Type: task
 Origin: owner, chat session on branch `comment-policy-check`, 2026-12-04; audit `.scratch/agent-reports/2026-12-04-general-task-styling-md-deviations.md` (gitignored, in worktree `/home/daniel/.t3/worktrees/tbc-gear-prio/comment-policy-check-28df5b38ede40341`)
 Blocks: none
-Blocked by: the owner's go to start ("dont do this yet")
+Blocked by: none
 
 # Keep an annotated tab copy; strip comments for the PR
 
@@ -61,9 +61,30 @@ Owner, same message: "we will simply rely less on global comment rules
 when this project and intended upgrades tab feature have different
 rules".
 
-## Still open (owner)
+## Where the annotated version is kept (settled)
 
-- How the annotated version is stored in this repo was not discussed.
+The owner, 2026-12-05, said "yes" to keeping it as a tag on the fork. The
+tag is `upgrades-tab-annotated` on fork commit `0919a27b3` (the tip of
+`feat/upgrades-tab-react` then), pushed to `origin`
+(`dangreenberggit/tbc-new`). Read a file from it:
+
+    git -C vendor/tbc-new-fork show upgrades-tab-annotated:<path>
+
+## Progress (2026-12-05)
+
+The work is on branch `chore/906-strip-tab-comments` in both repos (pair
+`strip-tab-comments`). `feat/upgrades-tab-react` has not moved.
+
+- Fork `e192d82f2` removes the comments, test labels included, and renames
+  or splits code where a comment carried meaning. Four comments stay, each
+  a rule other code depends on: three in the engine and the load-order
+  comment in `tools/export_equip_eligibility.mts`.
+- Fork `825fa4cbd` to `e54e45293` fix the STYLING.md gaps the audit lists
+  (#2 to #6). Left, with reasons, in the report
+  `.scratch/agent-reports/2026-12-05-general-task-906-strip-tab-comments.md`
+  (gitignored, in the pair's main-repo worktree).
+- `docs/fork-provenance/engine.md` § Comments removed records the engine
+  renames.
 
 ## Evidence
 
