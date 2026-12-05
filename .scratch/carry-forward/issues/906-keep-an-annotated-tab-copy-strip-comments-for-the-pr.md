@@ -1,4 +1,4 @@
-Status: claimed
+Status: closed
 Type: task
 Origin: owner, chat session on branch `comment-policy-check`, 2026-12-04; audit `.scratch/agent-reports/2026-12-04-general-task-styling-md-deviations.md` (gitignored, in worktree `/home/daniel/.t3/worktrees/tbc-gear-prio/comment-policy-check-28df5b38ede40341`)
 Blocks: none
@@ -91,3 +91,11 @@ The work is on branch `chore/906-strip-tab-comments` in both repos (pair
 The audit lists each STYLING.md rule the tab breaks, with its line
 number and file:line examples, and the rules it keeps. It did not check
 commit history (`STYLING.md:237-263`).
+
+## Closed (2026-12-05)
+
+The comment strip and the STYLING.md fixes merged to dev as `bc434a2b`,
+pinned to fork `e54e45293`, which `origin/feat/upgrades-tab-react` now
+contains. The pre-merge review is `docs/reviews/chore-906-strip-tab-comments.md`.
+
+Verified by: tbc-gear-prio@bc434a2b, tbc-new-fork@e54e45293, docs/reviews/chore-906-strip-tab-comments.md

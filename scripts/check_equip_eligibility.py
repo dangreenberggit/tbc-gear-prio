@@ -9,7 +9,7 @@ the sim's own gear picker refuses (ticket 301), so the committed file is only
 as trustworthy as the guarantee that it still matches the fork.
 
 This script is that guarantee. It runs the exporter
-(`ui/features/upgrades/tools/export_equip_eligibility.mts` in the fork) and
+(`scripts/equip-eligibility/export_equip_eligibility.mts`) against the fork and
 compares the result to the committed JSON. A fork-side change
 to `canEquipItem`, to `capabilities_auto_gen.ts`, or to `db.json` shows up here
 as a diff on the next `pnpm verify` rather than as a wrong pool listing.
@@ -52,9 +52,11 @@ from _vendored_inputs import exit_if_missing  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 FORK_ROOT = ROOT / "vendor/tbc-new-fork"
-TOOLS_DIR = FORK_ROOT / "ui/features/upgrades/tools"
+TOOLS_DIR = ROOT / "scripts/equip-eligibility"
 EXPORTER = TOOLS_DIR / "export_equip_eligibility.mts"
 REGISTER = TOOLS_DIR / "register.mjs"
+TSCONFIG = TOOLS_DIR / "tsconfig.json"
+FORK_TSC = FORK_ROOT / "node_modules/.bin/tsc"
 TSX_LOADER = ROOT / "node_modules/tsx/dist/loader.mjs"
 COMMITTED = ROOT / "data/equip-eligibility.json"
 ASSEMBLE = ROOT / "scripts/assemble_universe.py"
@@ -62,6 +64,27 @@ ASSEMBLE = ROOT / "scripts/assemble_universe.py"
 # How many differing ids to name before summarizing. A real drift is usually a
 # handful; a rule change is hundreds and the count is the useful part.
 MAX_LISTED = 15
+
+
+def type_check_exporter() -> str | None:
+    """Type-check the exporter against the fork's types. Returns None on success.
+
+    tsx strips types without checking them, so a type error that does not
+    change the output would otherwise pass this check unseen.
+    """
+    try:
+        result = subprocess.run(
+            [str(FORK_TSC), "-p", str(TSCONFIG)],
+            capture_output=True,
+            text=True,
+            cwd=str(ROOT),
+            check=False,
+        )
+    except OSError as exc:
+        return f"could not launch the fork's tsc: {exc}"
+    if result.returncode != 0:
+        return f"the exporter does not type-check:\n{result.stdout.strip() or result.stderr.strip()}"
+    return None
 
 
 def run_exporter(out_path: Path) -> str | None:
@@ -75,9 +98,10 @@ def run_exporter(out_path: Path) -> str | None:
         str(EXPORTER),
         str(out_path),
     ]
-    # cwd is the fork root because tsx resolves the fork's `@sim/...` and
-    # `@generated/...` imports from the tsconfig.json `paths` of its cwd; from
-    # this repo's root they fail with ERR_MODULE_NOT_FOUND (ticket 558 K1).
+    # cwd is the fork root: the exporter reads the fork's db.json and HEAD from
+    # its cwd, and tsx resolves the fork's `@sim/...` and `@generated/...`
+    # imports from the tsconfig.json `paths` of its cwd; from this repo's root
+    # they fail with ERR_MODULE_NOT_FOUND (ticket 558 K1).
     try:
         result = subprocess.run(
             cmd, capture_output=True, text=True, cwd=str(FORK_ROOT), check=False
@@ -215,8 +239,8 @@ def slug_map_only() -> int:
     if not COMMITTED.is_file():
         print(
             f"equip eligibility check: {COMMITTED.relative_to(ROOT)} is missing. "
-            "Regenerate it with the fork exporter (see the fork's "
-            "upgrades/tools/README.md).",
+            "Regenerate it with the exporter (see "
+            "scripts/equip-eligibility/README.md).",
             file=sys.stderr,
         )
         return 2
@@ -248,20 +272,20 @@ def main() -> int:
             )
         return rc
 
-    if not EXPORTER.is_file():
-        print(
-            f"equip eligibility check: {EXPORTER.relative_to(ROOT)} is missing from "
-            "the fork clone. The exporter is the only thing that can re-derive "
-            "the committed JSON, so it cannot be checked without it.",
-            file=sys.stderr,
-        )
-        return 2
-
     if not TSX_LOADER.is_file():
         print(
             "equip eligibility check: node_modules/tsx is missing -- run "
             "`pnpm install` first. The fork ships no TypeScript runner of its "
             "own, so the exporter runs under this repo's tsx.",
+            file=sys.stderr,
+        )
+        return 2
+
+    if not FORK_TSC.is_file():
+        print(
+            "equip eligibility check: the fork's node_modules/.bin/tsc is missing -- "
+            "run `npm install` in vendor/tbc-new-fork first. The exporter is "
+            "type-checked against the fork's own TypeScript and types.",
             file=sys.stderr,
         )
         return 2
@@ -272,11 +296,16 @@ def main() -> int:
         print(exc.message, file=sys.stderr)
         return 2
 
+    failure = type_check_exporter()
+    if failure is not None:
+        print(f"equip eligibility check: {failure}", file=sys.stderr)
+        return 1
+
     if not COMMITTED.is_file():
         print(
             f"equip eligibility check: {COMMITTED.relative_to(ROOT)} is missing. "
-            "Regenerate it with the fork exporter (see the fork's "
-            "upgrades/tools/README.md).",
+            "Regenerate it with the exporter (see "
+            "scripts/equip-eligibility/README.md).",
             file=sys.stderr,
         )
         return 2
@@ -311,8 +340,8 @@ def main() -> int:
             print(f"  - {problem}", file=sys.stderr)
         print(
             "\nIf the fork's equip rules or item database genuinely changed, "
-            "regenerate the committed JSON with the fork exporter (see the "
-            "fork's upgrades/tools/README.md) and re-run the universe sweep -- "
+            "regenerate the committed JSON with the exporter (see "
+            "scripts/equip-eligibility/README.md) and re-run the universe sweep -- "
             "pool membership moves with it.",
             file=sys.stderr,
         )
@@ -320,7 +349,7 @@ def main() -> int:
 
     spec_count = len(committed.get("specs") or {})
     print(
-        f"equip eligibility check ok: {spec_count} specs match the fork at "
+        f"equip eligibility check ok: exporter type-checks; {spec_count} specs match the fork at "
         f"{pin[:12]}; slug map total and injective"
     )
     return 0

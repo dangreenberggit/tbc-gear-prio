@@ -402,7 +402,7 @@ universe builder, rebuild the universes and pool listings on them, and check:
 
 ```bash
 pnpm -C <pair> sim-implemented-effects:generate
-(cd <fork> && node --import file://<pair>/node_modules/tsx/dist/loader.mjs --import ./ui/features/upgrades/tools/register.mjs ./ui/features/upgrades/tools/export_equip_eligibility.mts <pair>/data/equip-eligibility.json)
+(cd <fork> && node --import file://<pair>/node_modules/tsx/dist/loader.mjs --import <pair>/scripts/equip-eligibility/register.mjs <pair>/scripts/equip-eligibility/export_equip_eligibility.mts <pair>/data/equip-eligibility.json)
 pnpm -C <pair> equip-eligibility:check
 pnpm -C <pair> universe:assemble --spec <spec> --max-phase <N> --report data/universes/<spec>-p<N>.report.json
 python <pair>/scripts/check_pool_completeness.py
@@ -418,7 +418,7 @@ edit — **red by design**, read the message rather than chasing it.
 
 The exporter line must run in the fork's folder: tsx resolves the fork's
 `@sim/...` imports from that folder's `tsconfig.json`
-(`<fork>/ui/features/upgrades/tools/README.md`). The `universe:assemble` line
+(`<pair>/scripts/equip-eligibility/README.md`). The `universe:assemble` line
 runs once per `(spec, phase)` pair present under `<pair>/data/universes/`.
 Each run also rewrites the tracked `<pair>/data/weapon-type-exclusions.json`
 for every spec (`write_exclusions_manifest` in

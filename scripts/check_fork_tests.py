@@ -52,6 +52,11 @@ CHECK_NAME = "fork tests check"
 # so the fix needs no fork re-pin.
 TEST_TIMEOUT_MS = 60_000
 
+# Upstream's file. Its beforeAll scans all of ui/ under its own 40 s hook timeout,
+# which no CLI flag overrides: 11.5 s alone, 41-51 s inside the parallel run at
+# load 25 on 20 cores. So it runs on its own after the rest.
+RUN_ALONE = "ui/canonical_classes.test.ts"
+
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 
@@ -99,8 +104,10 @@ def main() -> int:
 
     # The two test steps of upstream CI (`.github/workflows/run_tests.yml`): the unit
     # suite, and the locale files against their schemas.
+    vitest = ["node", str(VITEST), "run", f"--testTimeout={TEST_TIMEOUT_MS}"]
     steps = (
-        ("vitest run", ["node", str(VITEST), "run", f"--testTimeout={TEST_TIMEOUT_MS}"]),
+        ("vitest run", [*vitest, f"--exclude={RUN_ALONE}"]),
+        (f"vitest run {RUN_ALONE}", [*vitest, RUN_ALONE]),
         ("node test-locales.mjs", ["node", "test-locales.mjs"]),
     )
     outputs = {}
@@ -132,10 +139,13 @@ def main() -> int:
             return 1
         outputs[name] = output
 
-    counts = "; ".join(summary_lines(outputs["vitest run"])) or "no count line printed"
+    def counts(name: str) -> str:
+        return "; ".join(summary_lines(outputs[name])) or "no count line printed"
+
     print(
-        f"{CHECK_NAME} ok at fork commit {pin[:12]}: vitest run, whole suite ({counts}); "
-        "test-locales.mjs passed"
+        f"{CHECK_NAME} ok at fork commit {pin[:12]}: vitest run, whole suite but "
+        f"{RUN_ALONE} ({counts('vitest run')}); {RUN_ALONE} alone "
+        f"({counts(f'vitest run {RUN_ALONE}')}); test-locales.mjs passed"
     )
     return 0
 

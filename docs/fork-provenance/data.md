@@ -152,7 +152,8 @@ against the copied JSON before writing `data.ts`.
 refreshed with `python scripts/sync_fork_universes.py --write`. One upstream
 change explains all 28: the source repo stopped re-implementing this fork's
 equip rules in Python and now consumes `canEquipItem`'s own answer, exported
-by `upgrades/tools/export_equip_eligibility.mts` in this fork.
+by `upgrades/tools/export_equip_eligibility.mts` in this fork. (That exporter
+moved to the source repo's `scripts/equip-eligibility/` on 2026-12-05.)
 
 | Fork files                        | Delta vs source                         | Cause                                                |
 | --------------------------------- | --------------------------------------- | ---------------------------------------------------- |
@@ -986,7 +987,9 @@ The tab goes to wowsims/tbc-new as a pull request. The owner, on 2026-12-01:
 "ticket numbers and "the fork" have no place in the code whatosever". Eleven
 of the 13 bundled EP-weight copies named the fork's folder in `source`
 (`tbc-new-fork ui/specs/...`) and pinned a commit wowsims does not have: nine
-pinned `282d7b77c` (on `origin/feat/upgrades-tab` only),
+pinned `282d7b77c` (kept by the fork tag `upgrades-tab-pre-react`, at
+`cb5610677`; the branch `origin/feat/upgrades-tab` that held it was deleted
+on 2026-12-05),
 `warrior-arms-p3` pinned `786a08f96` and `hunter-sv-p1` pinned `b603564ee`.
 Their sources under `data/presets/` now say `wowsims/tbc-new` and pin
 `24606be6bae2601e5ca3985431c8c1da2ab422c0`, wowsims `master` and the pull
