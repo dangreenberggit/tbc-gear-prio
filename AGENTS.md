@@ -76,6 +76,15 @@ and report it to whoever sent you. A fork change is a two-step re-pin
 (fork commit, then lock bump and `pnpm sim-implemented-effects:generate`):
 `docs/agents/paired-worktrees.md` § Re-pin after a fork change.
 
+Code under `vendor/tbc-new-fork/ui/` goes to wowsims in a PR, so it
+follows wowsims' `ui/STYLING.md` wherever that differs from the global
+rules. For comments, this paragraph replaces both the global rule and
+`ui/STYLING.md:116`, which reads as no comments at all while upstream's
+own code keeps some. Write a comment only to state a rule that other
+code depends on, as the load-order comment at the top of upstream's
+`ui/sim/state/persistence.ts` does. Say everything else, JSDoc
+included, through clearer names or a clearer split of functions.
+
 ## Commits and merges
 
 The rules on commits and the merge ask are global
