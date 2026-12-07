@@ -3,9 +3,9 @@
 other JSON out of the fork's data folder.
 
 The Upgrades tab in `vendor/tbc-new-fork` bundles a few JSON files into its
-own dist (`upgrades/model/data/data.ts` static imports): EP-weight copies
-and the tier exchange file. (The per-spec universe copies it also held left
-with ticket 505.) Each is a verbatim copy of an artifact this repo owns under `data/`,
+own dist: today only the tier exchange file, a static import in
+`upgrades/model/pool_source.ts`. (The per-spec universe copies left with ticket 505, and the
+EP-weight copies on 2026-12-07.) Each is a verbatim copy of an artifact this repo owns under `data/`,
 and nothing regenerates it, so it goes stale the moment its source changes
 and nothing notices. That already happened: the 2026-08-16 refresh recorded
 in `docs/fork-provenance/data.md` fixed the data but not the mechanism, and
@@ -69,7 +69,7 @@ DATA_DIR = FORK_ROOT / "ui/features/upgrades/model/data"
 PROVENANCE_MD = ROOT / "docs/fork-provenance/data.md"
 
 # One row per copied file in data.md's mapping table, e.g.
-# | `ret-p2.ep-weights.json` | `data/presets/ret/p2.ep-weights.json` |
+# | `tier-exchange.json` | `data/two-hop/tier-exchange.json` |
 ROW = re.compile(
     r"^\|\s*`([\w.-]+\.json)`\s*\|\s*`(data/[\w./-]+\.json)`\s*\|\s*$",
     re.MULTILINE,

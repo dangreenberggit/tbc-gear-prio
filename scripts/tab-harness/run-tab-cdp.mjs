@@ -73,9 +73,7 @@
 //   --build "?" lists the chips and exits 1 before any sim.
 //   Readback: build. Every run also records character (the talents string
 //   and rotation the page holds just before Run) and assumptionsLine (the
-//   tab's "[upgrades] assumptions" console line, which names the EP-weights
-//   set the run took, picked from the talents, and the phase it was written
-//   for).
+//   tab's "[upgrades] assumptions" console line).
 // --wasm-concurrency N sets the page's wasm worker count before navigation; at 1
 //   the page does not split its sim, and a split run gives different floats.
 // --capture-requests <dir> records every WorkerPool.raidSimAsync request and its
@@ -417,8 +415,6 @@ const preRun = `(() => {
 // localStorage at load and 300 ms after each change (fork
 // ui/sim/state/persistence.ts); the page puts no handle to its player on
 // window. The browser profile is new each run, so the one key is this page's.
-// The EP-weights set the talents pick is not worked out here: the tab names
-// it in assumptionsLine (ticket 811).
 const readCharacter = `(async () => {
 	await new Promise(r=>setTimeout(r,1000));
 	const keys = Object.keys(localStorage).filter(k=>k.endsWith('__currentSettings__'));
@@ -988,8 +984,7 @@ async function main() {
     }
   });
 
-  // The tab prints its run assumptions, the EP weights' phase among them, only
-  // to the console (fork ui/features/upgrades/model/run_session.ts).
+  // The tab prints its run assumptions only to the console (fork ui/features/upgrades/model/run_session.ts).
   const assumptionsLines = [];
   client.on(pageSession, "Runtime.consoleAPICalled", (params) => {
     const first = params.args?.[0]?.value;

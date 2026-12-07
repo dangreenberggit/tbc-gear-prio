@@ -1,12 +1,12 @@
 {
   "_note": "Golden readback for scripts/check_desktop_tab.py check (h): rows, aboveCutoffItems and baselineDps of a enh phase-4 cap-40 run from the P3 Preset gear preset on the desktop (HTTP) transport. The file records the output of a run that passed checks (a)-(f); it does not say the ranking is right. A known defect of a spec's golden is listed in README.md beside this file. The gate fails when a run differs from these three fields; every other field here is provenance. Regenerate ONLY when a change is meant to alter this spec's output (fork re-pin, pool rule change, intended ranking change) and after the printed diff is explained: pnpm desktop-gate:check --spec enh --update-golden, then commit with the reason in the body. A red gate is a finding, not a prompt to regenerate.",
-  "recordedAt": "2026-11-08T01:52:44.953Z",
-  "forkCommit": "b71e2508672defaa5296035a89dc07b5e6153247",
+  "recordedAt": "2026-12-07T23:23:25.696Z",
+  "forkCommit": "58ea00480fb00bf75bd42ff6aed330101c1064b5",
   "cpuCount": 20,
   "candidatesRequested": 40,
   "spec": "enh",
   "phase": 4,
-  "elapsedS": 44.5,
+  "elapsedS": 39.2,
   "rows": [
     {
       "rank": "1",
@@ -50,6 +50,14 @@
     },
     {
       "rank": "3",
+      "item": "Boneweave Girdle",
+      "slot": "Waist",
+      "dps": -10.3,
+      "source": "Black Temple (N)\nReliquary of the Lost",
+      "belowCutoff": true
+    },
+    {
+      "rank": "4",
       "item": "Shady Dealer's Pantaloons",
       "slot": "Legs",
       "dps": -11.8,
@@ -57,7 +65,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "4",
+      "rank": "5",
       "item": "Abacus of Violent Odds",
       "slot": "Trinket 2",
       "dps": -12.8,
@@ -65,7 +73,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "5",
+      "rank": "6",
       "item": "Romulo's Poison Vial",
       "slot": "Trinket 2",
       "dps": -13.2,
@@ -73,7 +81,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "6",
+      "rank": "7",
       "item": "Leggings of Murderous Intent",
       "slot": "Legs",
       "dps": -16.9,
@@ -81,7 +89,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "7",
+      "rank": "8",
       "item": "Wicked Edge of the Planes",
       "slot": "Off Hand",
       "dps": -26.7,
@@ -89,7 +97,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "8",
+      "rank": "9",
       "item": "Battlemaster's Determination",
       "slot": "Trinket 2",
       "dps": -29,
@@ -97,7 +105,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "9",
+      "rank": "10",
       "item": "Battlemaster's Cruelty",
       "slot": "Trinket 2",
       "dps": -32.6,
@@ -105,7 +113,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "10",
+      "rank": "11",
       "item": "Vengeful Gladiator's Cleaver",
       "slot": "Off Hand",
       "dps": -46.4,
@@ -113,7 +121,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "11",
+      "rank": "12",
       "item": "Vengeful Gladiator's Chopper",
       "slot": "Off Hand",
       "dps": -46.4,
@@ -121,7 +129,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "12",
+      "rank": "13",
       "item": "Talon of the Phoenix",
       "slot": "Main Hand",
       "dps": -51,
@@ -129,7 +137,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "13",
+      "rank": "14",
       "item": "Vengeful Gladiator's Pummeler",
       "slot": "Off Hand",
       "dps": -56.5,
@@ -137,7 +145,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "14",
+      "rank": "15",
       "item": "Vengeful Gladiator's Left Render",
       "slot": "Off Hand",
       "dps": -56.5,
@@ -145,7 +153,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "15",
+      "rank": "16",
       "item": "Rising Tide",
       "slot": "Off Hand",
       "dps": -58.5,
@@ -153,7 +161,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "16",
+      "rank": "17",
       "item": "Vengeful Gladiator's Right Ripper",
       "slot": "Main Hand",
       "dps": -78,
@@ -161,7 +169,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "17",
+      "rank": "18",
       "item": "Vengeful Gladiator's Shiv",
       "slot": "Off Hand",
       "dps": -181.8,
@@ -169,7 +177,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "18",
+      "rank": "19",
       "item": "Messenger of Fate",
       "slot": "Off Hand",
       "dps": -194.4,
@@ -177,7 +185,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "19",
+      "rank": "20",
       "item": "Direbrew's Shanker",
       "slot": "Off Hand",
       "dps": -218.5,
@@ -185,7 +193,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "20",
+      "rank": "21",
       "item": "Swiftsteel Bludgeon",
       "slot": "Off Hand",
       "dps": -221.6,
@@ -193,7 +201,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "21",
+      "rank": "22",
       "item": "Vengeful Gladiator's Hacker",
       "slot": "Off Hand",
       "dps": -225.5,
@@ -201,7 +209,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "22",
+      "rank": "23",
       "item": "Tracker's Blade",
       "slot": "Off Hand",
       "dps": -226.8,
@@ -209,7 +217,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "23",
+      "rank": "24",
       "item": "Vengeful Gladiator's Bonecracker",
       "slot": "Off Hand",
       "dps": -232.3,
@@ -217,7 +225,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "24",
+      "rank": "25",
       "item": "Vengeful Gladiator's Left Ripper",
       "slot": "Off Hand",
       "dps": -232.3,
@@ -225,7 +233,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "25",
+      "rank": "26",
       "item": "Merciless Gladiator's Hacker",
       "slot": "Off Hand",
       "dps": -239.2,
@@ -233,7 +241,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "26",
+      "rank": "27",
       "item": "Fang of Vashj",
       "slot": "Off Hand",
       "dps": -241.1,
@@ -241,7 +249,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "27",
+      "rank": "28",
       "item": "Shard of Azzinoth",
       "slot": "Off Hand",
       "dps": -243.7,
@@ -249,16 +257,8 @@
       "belowCutoff": true
     },
     {
-      "rank": "28",
-      "item": "Merciless Gladiator's Bonecracker",
-      "slot": "Off Hand",
-      "dps": -244.7,
-      "source": "PvP vendor · Arena",
-      "belowCutoff": true
-    },
-    {
       "rank": "29",
-      "item": "Merciless Gladiator's Left Ripper",
+      "item": "Merciless Gladiator's Bonecracker",
       "slot": "Off Hand",
       "dps": -244.7,
       "source": "PvP vendor · Arena",

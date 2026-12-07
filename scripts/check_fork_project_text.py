@@ -9,9 +9,7 @@ ticket reference ("ticket 899", "tickets 897, 898", "ticket #12", "ticket: 899",
 ("fork 6379f9c44"), or on the clone's folder name "tbc-new-fork".
 
 It reads one line at a time, so a phrase split across a line break passes. It
-does not check that a "pin" names a wowsims commit; the bundled EP-weight
-copies' pins are wowsims commits since their sources were re-pinned
-(docs/fork-provenance/data.md).
+does not check that a "pin" names a wowsims commit.
 
 Skips cleanly (exit 0) when vendor/tbc-new-fork is absent, like the other fork
 checks; scripts/verify_fork_guard.mjs decides whether an absent fork is allowed.
