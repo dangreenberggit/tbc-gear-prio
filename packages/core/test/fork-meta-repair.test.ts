@@ -152,7 +152,11 @@ type Engine = {
     gemsForPhase: (phase: number) => GemEntry[];
     getGem: (id: number) => GemEntry | undefined;
   };
-  data: { epWeightsFor: (spec: string) => Readonly<Record<string, number>> };
+  epWeights: {
+    specWeightRecords: (spec: string) => {
+      weights: Readonly<Record<string, number>>;
+    };
+  };
   mr: MetaRepairMod;
   meta: MetaMod;
   items: {
@@ -220,7 +224,9 @@ async function engine(): Promise<Engine> {
     caps: await importForkUpgrades<Engine["caps"]>("engine/caps.ts"),
     cg: await importForkUpgrades<Engine["cg"]>("engine/candidate-gems.ts"),
     gems: await importForkUpgrades<Engine["gems"]>("engine/gems.ts"),
-    data: await importForkUpgrades<Engine["data"]>("data/data.ts"),
+    epWeights: await importForkUpgrades<Engine["epWeights"]>(
+      "../testing/spec_ep_weights.ts"
+    ),
     mr: await importForkUpgrades<MetaRepairMod>("engine/meta-repair.ts"),
     meta: await importForkUpgrades<MetaMod>("engine/meta.ts"),
     items: await importForkUpgrades<Engine["items"]>("engine/items.ts"),
@@ -493,7 +499,7 @@ describe.skipIf(!forkPresent)("repair matches brute force (535)", () => {
       const equipment = equipmentOf(fx);
       const gemsFx = e.cg.gemContext(
         e.gems.gemsForPhase(fx.phase),
-        e.data.epWeightsFor(fx.spec),
+        e.epWeights.specWeightRecords(fx.spec).weights,
         fx.spec
       );
       const gBase = e.caps.gearHitRating(equipment, MELEE_HIT);

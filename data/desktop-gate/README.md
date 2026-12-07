@@ -38,10 +38,10 @@ harness finds no browser.
   out off-hand items and one-handers for a caster (ticket 700). Rogue is a
   physical melee spec that dual-wields, on a page with no phase tabs.
   Enhancement is the hybrid: a spec whose weights value both spell damage and
-  physical stats, and it dual-wields. The weights are the ones the tab reads,
-  `enh-fallback.ep-weights.json` (fork `ui/features/upgrades/model/data/data.ts:18,48`):
-  spell damage 0.56, nature damage 0.4 and intellect 0.08 beside attack power
-  1.0.
+  physical stats, and it dual-wields. The tab reads the weights set on the
+  page; the enhancement page's default (`P3_EP_PRESET` in wowsims
+  `ui/specs/shaman/enhancement/presets.ts`) has spell damage 0.48, nature
+  damage 0.35 and intellect 0.1 beside attack power 1.0.
   Ret also values spell damage, but wears a two-hander. Ticket 800 has the
   evidence.
 - **The rule.** A live run starts from the gear preset of the phase *before*

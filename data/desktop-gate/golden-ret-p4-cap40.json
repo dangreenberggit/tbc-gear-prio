@@ -1,12 +1,12 @@
 {
   "_note": "Golden readback for scripts/check_desktop_tab.py check (h): rows, aboveCutoffItems and baselineDps of a ret phase-4 cap-40 run from the P3 gear preset on the desktop (HTTP) transport. The file records the output of a run that passed checks (a)-(f); it does not say the ranking is right. A known defect of a spec's golden is listed in README.md beside this file. The gate fails when a run differs from these three fields; every other field here is provenance. Regenerate ONLY when a change is meant to alter this spec's output (fork re-pin, pool rule change, intended ranking change) and after the printed diff is explained: pnpm desktop-gate:check --spec ret --update-golden, then commit with the reason in the body. A red gate is a finding, not a prompt to regenerate.",
-  "recordedAt": "2026-11-08T01:50:56.225Z",
-  "forkCommit": "b71e2508672defaa5296035a89dc07b5e6153247",
+  "recordedAt": "2026-12-07T23:22:18.733Z",
+  "forkCommit": "58ea00480fb00bf75bd42ff6aed330101c1064b5",
   "cpuCount": 20,
   "candidatesRequested": 40,
   "spec": "ret",
   "phase": 4,
-  "elapsedS": 11.6,
+  "elapsedS": 10.6,
   "rows": [
     {
       "rank": "1",
@@ -114,14 +114,6 @@
     },
     {
       "rank": "12",
-      "item": "Krakken-Heart Breastplate",
-      "slot": "Chest",
-      "dps": -15.8,
-      "source": "Serpentshrine Cavern (N)\nLady Vashj",
-      "belowCutoff": true
-    },
-    {
-      "rank": "13",
       "item": "Softstep Boots of Tracking",
       "slot": "Feet",
       "dps": -15.8,
@@ -129,7 +121,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "14",
+      "rank": "13",
       "item": "Tsunami Talisman",
       "slot": "Trinket 1",
       "dps": -16.4,
@@ -137,7 +129,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "15",
+      "rank": "14",
       "item": "Band of the Ranger-General",
       "slot": "Ring 2",
       "dps": -17.1,
@@ -145,7 +137,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "16",
+      "rank": "15",
       "item": "Drape of the Dark Reavers",
       "slot": "Back",
       "dps": -18.8,
@@ -153,7 +145,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "17",
+      "rank": "16",
       "item": "Pillager's Gauntlets",
       "slot": "Hands",
       "dps": -20,
@@ -161,7 +153,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "18",
+      "rank": "17",
       "item": "Stormrage Signet Ring",
       "slot": "Ring 2",
       "dps": -20.8,
@@ -169,7 +161,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "19",
+      "rank": "18",
       "item": "Swiftsteel Shoulders",
       "slot": "Shoulders",
       "dps": -20.9,
@@ -177,7 +169,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "20",
+      "rank": "19",
       "item": "Nyn'jah's Tabi Boots",
       "slot": "Feet",
       "dps": -21.1,
@@ -185,7 +177,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "21",
+      "rank": "20",
       "item": "Ring of Deceitful Intent",
       "slot": "Ring 2",
       "dps": -21.6,
@@ -193,7 +185,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "22",
+      "rank": "21",
       "item": "Madness of the Betrayer",
       "slot": "Trinket 1",
       "dps": -21.8,
@@ -201,7 +193,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "23",
+      "rank": "22",
       "item": "Shallow-grave Trousers",
       "slot": "Legs",
       "dps": -22.3,
@@ -209,7 +201,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "24",
+      "rank": "23",
       "item": "Ring of Lethality",
       "slot": "Ring 2",
       "dps": -22.9,
@@ -217,11 +209,19 @@
       "belowCutoff": true
     },
     {
-      "rank": "25",
+      "rank": "24",
       "item": "Royal Cloak of Arathi Kings",
       "slot": "Back",
       "dps": -23.2,
       "source": "Karazhan (N)\nMoroes",
+      "belowCutoff": true
+    },
+    {
+      "rank": "25",
+      "item": "Ring of a Thousand Marks",
+      "slot": "Ring 2",
+      "dps": -25.2,
+      "source": "Karazhan (N)\nPrince Malchezaar",
       "belowCutoff": true
     },
     {
@@ -266,6 +266,14 @@
     },
     {
       "rank": "31",
+      "item": "Violet Signet of the Master Assassin",
+      "slot": "Ring 2",
+      "dps": -36.5,
+      "source": "Source not recorded",
+      "belowCutoff": true
+    },
+    {
+      "rank": "32",
       "item": "Mantle of Darkness",
       "slot": "Shoulders",
       "dps": -37.6,
@@ -273,7 +281,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "32",
+      "rank": "33",
       "item": "Skulker's Greaves",
       "slot": "Legs",
       "dps": -38,
@@ -281,19 +289,11 @@
       "belowCutoff": true
     },
     {
-      "rank": "33",
+      "rank": "34",
       "item": "Bloodthirster's Wargreaves",
       "slot": "Legs",
       "dps": -38.3,
       "source": "Source not recorded",
-      "belowCutoff": true
-    },
-    {
-      "rank": "34",
-      "item": "Kiss of the Spider",
-      "slot": "Trinket 1",
-      "dps": -38.8,
-      "source": "Naxxramas (N)\nMaexxna",
       "belowCutoff": true
     },
     {

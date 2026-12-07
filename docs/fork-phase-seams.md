@@ -79,8 +79,8 @@ the new phase's data flows through:
 ### 4. The per-phase data we ship (bundled, selected only when phase allows)
 
 Since 2026-10-18 (ADR-0038) the fork ships no universe file; the first three
-bullets below describe the tree before that date. The fork's bundled data is
-now the EP-weight copies and `tier-exchange.json`
+bullets below describe the tree before that date. Since 2026-12-07 the
+fork's bundled data is only `tier-exchange.json`
 (`docs/fork-provenance/data.md`).
 
 - `data.ts` static imports (~`:84-154`, `:1782-1824`) enumerate
@@ -95,9 +95,8 @@ now the EP-weight copies and `tier-exchange.json`
   p5 adds 56 phase-4 + 94 phase-5. So when upgrading, the new tier's items are
   already collected here — the work is selecting them, not sourcing them (but
   re-verify freshness against the new pin).
-- EP-weights: one per spec, wired one-per-spec regardless of phase
-  (`data.ts:167-179`), mostly `*-fallback.ep-weights.json`. When upgrading,
-  confirm the right per-phase weights are chosen for the new tier.
+- EP weights: since 2026-12-07 the tab reads the weights set on the page
+  (`player.getEpWeights()`), so a tier bump needs no tab change for them.
 
 ### 5. Structural (no runtime phase dependency)
 

@@ -373,8 +373,8 @@ means a prerequisite broke, not the layout.
 
 The tab builds its candidate pool at run time from the fork's own
 `assets/database/db.json` (ADR-0038), so the pool needs no refresh. The
-fork's bundled copies are the 19 EP-weight files and `tier-exchange.json`
-(`docs/fork-provenance/data.md`). Refresh them, then commit again:
+fork's one bundled copy is `tier-exchange.json`
+(`docs/fork-provenance/data.md`). Refresh it, then commit again:
 
 ```bash
 python <pair>/scripts/generate_fork_exchange.py --write

@@ -1,12 +1,12 @@
 {
   "_note": "Golden readback for scripts/check_desktop_tab.py check (h): rows, aboveCutoffItems and baselineDps of a mage phase-4 cap-40 run from the Arcane - Staff gear preset on the desktop (HTTP) transport. The file records the output of a run that passed checks (a)-(f); it does not say the ranking is right. A known defect of a spec's golden is listed in README.md beside this file. The gate fails when a run differs from these three fields; every other field here is provenance. Regenerate ONLY when a change is meant to alter this spec's output (fork re-pin, pool rule change, intended ranking change) and after the printed diff is explained: pnpm desktop-gate:check --spec mage --update-golden, then commit with the reason in the body. A red gate is a finding, not a prompt to regenerate.",
-  "recordedAt": "2026-11-09T15:56:33.491Z",
-  "forkCommit": "60a4735ea1112760fb1d9a175d8e79373647b1a0",
+  "recordedAt": "2026-12-07T23:22:37.396Z",
+  "forkCommit": "58ea00480fb00bf75bd42ff6aed330101c1064b5",
   "cpuCount": 20,
   "candidatesRequested": 40,
   "spec": "mage",
   "phase": 4,
-  "elapsedS": 8.7,
+  "elapsedS": 9.6,
   "rows": [
     {
       "rank": "1",
@@ -22,6 +22,22 @@
       "slot": "Trinket 1",
       "dps": 19.9,
       "source": "Source not recorded",
+      "belowCutoff": false
+    },
+    {
+      "rank": "3",
+      "item": "Hex Shrunken Head",
+      "slot": "Trinket 1",
+      "dps": 14.3,
+      "source": "Zul'Aman (N)\nHex Lord Malacrass",
+      "belowCutoff": false
+    },
+    {
+      "rank": "4",
+      "item": "Waistwrap of Infinity",
+      "slot": "Waist",
+      "dps": 9.8,
+      "source": "Black Temple (N)\nSupremus",
       "belowCutoff": false
     },
     {
@@ -58,14 +74,6 @@
     },
     {
       "rank": "5",
-      "item": "Naaru-Blessed Life Rod",
-      "slot": "Ranged",
-      "dps": -9.5,
-      "source": "Black Temple (N)\nReliquary of the Lost",
-      "belowCutoff": true
-    },
-    {
-      "rank": "6",
       "item": "Velvet Boots of the Guardian",
       "slot": "Feet",
       "dps": -11.1,
@@ -73,7 +81,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "7",
+      "rank": "6",
       "item": "Tirisfal Wand of Ascendancy",
       "slot": "Ranged",
       "dps": -12.5,
@@ -81,7 +89,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "8",
+      "rank": "7",
       "item": "Focused Mana Bindings",
       "slot": "Wrist",
       "dps": -12.9,
@@ -89,7 +97,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "9",
+      "rank": "8",
       "item": "Belt of Blasting",
       "slot": "Waist",
       "dps": -15.6,
@@ -97,7 +105,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "10",
+      "rank": "9",
       "item": "Blue Suede Shoes",
       "slot": "Feet",
       "dps": -18.1,
@@ -105,15 +113,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "11",
-      "item": "Band of Eternity",
-      "slot": "Ring 1",
-      "dps": -20.5,
-      "source": "Source not recorded",
-      "belowCutoff": true
-    },
-    {
-      "rank": "12",
+      "rank": "10",
       "item": "Boots of Blasting",
       "slot": "Feet",
       "dps": -20.6,
@@ -121,7 +121,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "13",
+      "rank": "11",
       "item": "Voodoo-woven Belt",
       "slot": "Waist",
       "dps": -22.6,
@@ -129,7 +129,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "14",
+      "rank": "12",
       "item": "Ring of Captured Storms",
       "slot": "Ring 1",
       "dps": -25,
@@ -137,7 +137,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "15",
+      "rank": "13",
       "item": "Eye of Magtheridon",
       "slot": "Trinket 1",
       "dps": -26,
@@ -145,7 +145,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "16",
+      "rank": "14",
       "item": "Ruby Drape of the Mysticant",
       "slot": "Back",
       "dps": -28,
@@ -153,7 +153,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "17",
+      "rank": "15",
       "item": "Cord of Screaming Terrors",
       "slot": "Waist",
       "dps": -28.1,
@@ -161,7 +161,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "18",
+      "rank": "16",
       "item": "Brooch of Unquenchable Fury",
       "slot": "Neck",
       "dps": -30.6,
@@ -169,7 +169,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "19",
+      "rank": "17",
       "item": "Ruby Slippers",
       "slot": "Feet",
       "dps": -42.4,
@@ -177,7 +177,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "20",
+      "rank": "18",
       "item": "Band of Crimson Fury",
       "slot": "Ring 1",
       "dps": -46.2,
@@ -185,7 +185,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "21",
+      "rank": "19",
       "item": "Cowl of the Illidari High Lord",
       "slot": "Head",
       "dps": -48.4,
@@ -193,7 +193,15 @@
       "belowCutoff": true
     },
     {
-      "rank": "22",
+      "rank": "20",
+      "item": "Mantle of Nimble Thought",
+      "slot": "Shoulders",
+      "dps": -52.8,
+      "source": "Tailoring",
+      "belowCutoff": true
+    },
+    {
+      "rank": "21",
       "item": "Robe of the Shadow Council",
       "slot": "Chest",
       "dps": -61.6,
@@ -201,7 +209,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "23",
+      "rank": "22",
       "item": "Robes of Rhonin",
       "slot": "Chest",
       "dps": -61.9,
@@ -209,7 +217,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "24",
+      "rank": "23",
       "item": "Robe of Departed Spirits",
       "slot": "Chest",
       "dps": -62.2,
@@ -217,7 +225,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "25",
+      "rank": "24",
       "item": "Vestments of the Sea-Witch",
       "slot": "Chest",
       "dps": -64,
@@ -225,7 +233,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "26",
+      "rank": "25",
       "item": "Gauntlets of the Sun King",
       "slot": "Hands",
       "dps": -64.6,
@@ -233,7 +241,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "27",
+      "rank": "26",
       "item": "Blood-cursed Shoulderpads",
       "slot": "Shoulders",
       "dps": -69.3,
@@ -241,15 +249,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "28",
-      "item": "Pendant of the Violet Eye",
-      "slot": "Trinket 1",
-      "dps": -73.2,
-      "source": "Karazhan (N)\nShade of Aran",
-      "belowCutoff": true
-    },
-    {
-      "rank": "29",
+      "rank": "27",
       "item": "Robes of the Tempest",
       "slot": "Chest",
       "dps": -77.5,
@@ -257,7 +257,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "30",
+      "rank": "28",
       "item": "Vengeful Gladiator's Battle Staff",
       "slot": "Main Hand",
       "dps": -78.4,
@@ -265,7 +265,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "31",
+      "rank": "29",
       "item": "Cowl of the Tempest",
       "slot": "Head",
       "dps": -81.1,
@@ -273,7 +273,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "32",
+      "rank": "30",
       "item": "Gloves of the Aldor",
       "slot": "Hands",
       "dps": -81.2,
@@ -281,7 +281,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "33",
+      "rank": "31",
       "item": "Mantle of the Elven Kings",
       "slot": "Shoulders",
       "dps": -81.4,
@@ -289,7 +289,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "34",
+      "rank": "32",
       "item": "Mantle of the Tempest",
       "slot": "Shoulders",
       "dps": -87.2,
@@ -297,7 +297,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "35",
+      "rank": "33",
       "item": "Gloves of the Tempest",
       "slot": "Hands",
       "dps": -88.4,
@@ -305,7 +305,15 @@
       "belowCutoff": true
     },
     {
-      "rank": "36",
+      "rank": "34",
+      "item": "Hood of Hexing",
+      "slot": "Head",
+      "dps": -124.2,
+      "source": "Zul'Aman (N)\nHex Lord Malacrass",
+      "belowCutoff": true
+    },
+    {
+      "rank": "35",
       "item": "Cowl of the Grand Engineer",
       "slot": "Head",
       "dps": -126.7,
@@ -313,15 +321,7 @@
       "belowCutoff": true
     },
     {
-      "rank": "37",
-      "item": "Hood of Hexing",
-      "slot": "Head",
-      "dps": -128,
-      "source": "Zul'Aman (N)\nHex Lord Malacrass",
-      "belowCutoff": true
-    },
-    {
-      "rank": "38",
+      "rank": "36",
       "item": "Uni-Mind Headdress",
       "slot": "Head",
       "dps": -150.6,
@@ -331,9 +331,11 @@
   ],
   "aboveCutoffItems": [
     "Brooch of Nature's Mercy",
-    "Dark Iron Smoking Pipe"
+    "Dark Iron Smoking Pipe",
+    "Hex Shrunken Head",
+    "Waistwrap of Infinity"
   ],
   "baselineDps": 2794.5,
   "rowCount": 40,
-  "aboveCutoff": 2
+  "aboveCutoff": 4
 }

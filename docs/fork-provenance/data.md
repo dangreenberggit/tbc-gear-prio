@@ -1,9 +1,9 @@
 # Data copy provenance
 
-The fork's `ui/features/upgrades/model/data/` folder holds 14 JSON files.
-Each one is a byte-for-byte copy of a file this repo owns: 13 EP-weight
-copies and `tier-exchange.json`, the tier-token and Sunmote exchange file.
-The folder holds no other item data. The table below lists all 14 files.
+The fork's `ui/features/upgrades/model/data/` folder holds one JSON file,
+`tier-exchange.json`, the tier-token and Sunmote exchange file, a
+byte-for-byte copy of a file this repo owns. The folder holds no other item
+data. The table below lists it.
 `python scripts/sync_fork_universes.py --check` (`pnpm fork-universes:check`,
 part of `pnpm verify`) compares each copy with its source byte for byte, and
 fails on any JSON file in that folder that the table does not list.
@@ -11,9 +11,11 @@ fails on any JSON file in that folder that the table does not list.
 Until 2026-10-18 the folder also held 44 per-spec universe copies (the
 candidate lists). They left with ticket 505: the tab now builds its
 candidate pool at run time from wowsims' item database. See "Universe
-copies removed, 2026-10-18" at the end of this file, and ADR-0038. The dated
-sections between the table and that section describe the universe copies as
-they were when each section was written.
+copies removed, 2026-10-18" at the end of this file, and ADR-0038. Until
+2026-12-07 it also held 13 EP-weight copies; the tab now reads the EP
+weights set on the page (see "EP-weight copies removed, 2026-12-07" at the
+end). The dated sections describe the folder as it was when each section was
+written.
 
 The EP-weight files were first copied in slice 3 (plan §2.5) from
 [`dgreenberggit/tbc-gear-prio`](https://github.com/dgreenberggit/tbc-gear-prio),
@@ -25,22 +27,9 @@ The EP-weight files were first copied in slice 3 (plan §2.5) from
 `ui/features/upgrades/model/data/`. Commands below that name the old path
 describe the tree as it was when they ran.
 
-| Fork file                          | Source                                          |
-| ---------------------------------- | ----------------------------------------------- |
-| `ret-p2.ep-weights.json`           | `data/presets/ret/p2.ep-weights.json`           |
-| `feral-p1.ep-weights.json`         | `data/presets/feral/p1.ep-weights.json`         |
-| `balance-fallback.ep-weights.json` | `data/presets/balance/fallback.ep-weights.json` |
-| `hunter-fallback.ep-weights.json`  | `data/presets/hunter/fallback.ep-weights.json`  |
-| `hunter-sv-p1.ep-weights.json`     | `data/presets/hunter/sv-p1.ep-weights.json`     |
-| `mage-fallback.ep-weights.json`    | `data/presets/mage/fallback.ep-weights.json`    |
-| `shadow-fallback.ep-weights.json`  | `data/presets/shadow/fallback.ep-weights.json`  |
-| `rogue-fallback.ep-weights.json`   | `data/presets/rogue/fallback.ep-weights.json`   |
-| `ele-fallback.ep-weights.json`     | `data/presets/ele/fallback.ep-weights.json`     |
-| `enh-fallback.ep-weights.json`     | `data/presets/enh/fallback.ep-weights.json`     |
-| `warlock-fallback.ep-weights.json` | `data/presets/warlock/fallback.ep-weights.json` |
-| `warrior-fallback.ep-weights.json` | `data/presets/warrior/fallback.ep-weights.json` |
-| `warrior-arms-p3.ep-weights.json`  | `data/presets/warrior/arms-p3.ep-weights.json`  |
-| `tier-exchange.json`               | `data/two-hop/tier-exchange.json`               |
+| Fork file            | Source                            |
+| -------------------- | --------------------------------- |
+| `tier-exchange.json` | `data/two-hop/tier-exchange.json` |
 
 ## Refresh, 2026-08-16 (ticket 211)
 
@@ -1019,4 +1008,25 @@ Verify:
 pnpm ep-presets:check                          # 22 files match the fork symbols they name
 pnpm fork-universes:check                      # 14 bundled copies byte-match
 pnpm fork-project-text:check                   # no tab file names tbc-new-fork
+```
+
+## EP-weight copies removed, 2026-12-07
+
+The tab now orders candidates by the EP weights set on the page,
+`player.getEpWeights()`, stats and pseudo-stats both, and fills sockets by
+its stat weights, as wowsims' gear picker does (`ui/features/gear/components/SelectorModal/utils.tsx:60,78,102`).
+Ticket 162 asked for this; the owner, on 2026-12-07: "sure? i dont see any
+reason to make a judgment otherwise especially if the decision was
+apparently already made and then just not implemented for some reason".
+Branch `fix/tab-page-ep-weights` deletes the 13 bundled EP-weight copies,
+`data.ts`'s per-spec and Survival/Arms choice of file, and its tests; their
+rows leave the table above. Their sources under `data/presets/` stay: this
+repo's engine and CLI harness read them (`packages/core/src/ep-weights.ts`).
+The tab's tests take each spec's upstream preset from `ui/specs/*/presets`
+(`testing/spec_ep_weights.ts`), the same presets the copies held.
+
+Verify:
+
+```bash
+pnpm fork-universes:check                      # 1 bundled copy byte-matches
 ```
