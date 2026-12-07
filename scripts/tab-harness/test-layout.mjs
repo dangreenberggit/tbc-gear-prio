@@ -335,8 +335,18 @@ const postRunExpression = `(async () => {
 // popover is portaled, so it is looked up in the document, not the tab root.
 const SET_BONUS_FIGURE = `${RESULT_ROW}:has(small[data-testid="upgrades-set-bonus"]) [data-testid="upgrades-delta-cell"] button`;
 const SET_BONUS_POPOVER = '[data-testid="upgrades-set-bonus-popover"]';
+const SHOW_ALL_ROWS = '[data-testid="upgrades-show-all-rows"]';
+// The pane shows its first rows only, so a set-bonus row can sit behind Show
+// all. Returns whether it pressed Show all, so the caller can press it again
+// and leave the capped list for the next width's checks.
 const figureCenterExpression = `(async () => {
 	${PAGE_HELPERS}
+	const showAll = openPane()?.querySelector(${JSON.stringify(SHOW_ALL_ROWS)});
+	if (showAll) {
+		showAll.click();
+		await sleep(300);
+	}
+	const expanded = !!showAll;
 	// Only the rows near the view are rendered (rows.mjs), so walk the page's
 	// scroll box down until a row with a set-bonus figure renders.
 	const box = document.querySelector('[data-testid="sim-ui"]') ?? document.scrollingElement;
@@ -349,11 +359,16 @@ const figureCenterExpression = `(async () => {
 		await sleep(150);
 		figure = find();
 	}
-	if (!figure) return null;
+	if (!figure) return { expanded, at: null };
 	figure.scrollIntoView({ block: 'center', inline: 'nearest' });
 	await sleep(250);
 	const r = figure.getBoundingClientRect();
-	return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+	return { expanded, at: { x: r.left + r.width / 2, y: r.top + r.height / 2 } };
+})()`;
+const showFewerExpression = `(async () => {
+	${PAGE_HELPERS}
+	openPane()?.querySelector(${JSON.stringify(SHOW_ALL_ROWS)})?.click();
+	await sleep(300);
 })()`;
 const popoverExpression = `(async () => {
 	${PAGE_HELPERS}
@@ -374,9 +389,17 @@ async function moveMouse(send, x, y) {
   await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
 }
 
-/** Check 17: hovers the first set-bonus figure in the open pane, reads where its popover opened, then closes it. */
+/** Check 17: presses Show all, hovers the first set-bonus figure in the open pane, reads where its popover opened, then closes it and presses Show fewer. */
 async function judgePopover(send, width) {
-  const at = await H.evaluate(send, figureCenterExpression);
+  const { expanded, at } = await H.evaluate(send, figureCenterExpression);
+  try {
+    await judgePopoverAt(send, width, at);
+  } finally {
+    if (expanded) await H.evaluate(send, showFewerExpression);
+  }
+}
+
+async function judgePopoverAt(send, width, at) {
   if (!at) {
     check(17, width, false, { error: "no set-bonus figure in the open pane" });
     return;
