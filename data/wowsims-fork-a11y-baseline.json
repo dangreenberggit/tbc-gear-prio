@@ -13,7 +13,7 @@
       "selector": "[data-testid=\"content-block-title\"]",
       "match": "css",
       "mayNotFire": true,
-      "reason": "wontfix in the tab: the JSON export's title is the <h6> that upstream's ui-kit ContentBlock renders by default (ui/ui-kit/ContentBlock/ContentBlock.tsx, header.titleTag || 'h6', data-testid=content-block-title). ContentBlock has a titleTag prop; the tab's ExportPanel.tsx, its only ContentBlock, keeps the default. axe reports it on the export title only when the shown pane has no below-cutoff group, whose <h6> otherwise sits between the export title and the earlier, higher heading; so a capture may not show it (mayNotFire). axe impact moderate, so it is a warning, never a failure (docs/reviews/feat-tab-view-filter.md, V-A4)."
+      "reason": "wontfix in the tab: the JSON export's title is the <h6> that upstream's ui-kit ContentBlock renders by default (ui/ui-kit/ContentBlock/ContentBlock.tsx, header.titleTag || 'h6', data-testid=content-block-title). ContentBlock has a titleTag prop, but it gives the title element no class, so a higher level would also render in base.css's larger size for that level; the tab's ExportPanel.tsx, its only ContentBlock, keeps the default. The heading before it is the below-cutoff group's <h3> or, when the pane has no such group, the sidebar's Stats <h3>, so axe reports it on every capture that shows the export panel. The panel appears only after a run, so a capture made before a run, or with no pane open, does not show it (mayNotFire). axe impact moderate, so it is a warning, never a failure (docs/reviews/feat-tab-view-filter.md, V-A4)."
     }
   ]
 }
