@@ -23,7 +23,7 @@ Universe entries do not record a `setId`, so the item -> set join reads
 `vendor/wowsims/db.json`. That file is gitignored; when it is absent this
 exits 2 before importing the builder (`_vendored_inputs.exit_if_missing`).
 
-Run via `pnpm verify` (`pnpm class-restricted-sets:check`).
+Run via `pnpm verify:pipeline` (`pnpm class-restricted-sets:check`).
 
 Exit 0 ok (including "nothing to check"), 1 a leak, a malformed table or a
 row db.json disagrees with, 2 could not run or db.json is missing.

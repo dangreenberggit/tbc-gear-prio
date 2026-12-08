@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Warn-only upstream drift notice for `pnpm verify`.
+"""Warn-only upstream drift notice for `pnpm verify:pipeline`.
 
 `sync_wowsims.py --check` is the real drift detector. It is not wired into
 verify directly for three reasons, each of which would turn a green build red

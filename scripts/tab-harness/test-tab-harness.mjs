@@ -101,6 +101,11 @@ export async function build() {
     );
   if (!fs.existsSync(path.join(OUT_DIR, "assets")))
     throw new Error("dist/tbc/assets is missing -- run `make host` once first");
+  // The makefile rebuilds the bundle only when a source is newer than this
+  // stamp. Removed before the fixture build writes dist/, so the next
+  // `make wowsimtbc` never packages a fixture build, even one that died
+  // halfway.
+  fs.rmSync(path.join(OUT_DIR, "bundle", ".dirstamp"), { force: true });
   console.log("building bundle (tsc --noEmit)...");
   await run("node", ["node_modules/typescript/bin/tsc", "--noEmit"], "tsc");
   console.log("building bundle (workers)...");

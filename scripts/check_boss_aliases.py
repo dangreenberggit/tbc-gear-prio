@@ -29,7 +29,7 @@ zone or one of its wings ("Dire Maul East"), and only when the universe row
 did not itself come from a Wowhead list: such a row cannot witness itself. A
 boss name neither input states for the item still fails.
 
-Run via `pnpm verify` (`pnpm boss-aliases:check`).
+Run via `pnpm verify:pipeline` (`pnpm boss-aliases:check`).
 """
 
 from __future__ import annotations

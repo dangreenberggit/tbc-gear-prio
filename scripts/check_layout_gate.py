@@ -448,8 +448,8 @@ def write_baseline(digest: str) -> None:
         "scripts/check_layout_gate.py compares the live digest to this on "
         "`pnpm merge-to-dev`; equal means the layout source that last passed is "
         "still on disk, so the gate is skipped. A green measured gate run "
-        "advances it (merge_to_dev commits the advance onto the feature branch "
-        "so it enters the merge); `--update-baseline` also writes it without "
+        "advances it, and the branch commits the advance so it enters the "
+        "merge; `--update-baseline` also writes it without "
         "running the gate, for seeding or after a change proven by hand, so a "
         "value here is not by itself proof of a green run. The fork itself is "
         "gitignored, so this record lives here rather than in the fork."
@@ -871,12 +871,9 @@ def run(
 
     `on_baseline_advanced`, when given, is called with (LOCK_PATH, new_digest)
     after -- and only after -- a green gate run rewrites the lock to a NEW
-    digest. It is the caller's hook to persist that write so it does not leave
-    the tree dirty: `merge_to_dev.py` uses it to commit the lock onto the
-    feature branch BEFORE `git checkout dev`, so the advance enters the merge
-    instead of being stranded uncommitted (review finding A2). The callback
-    fires only on the green-advance path, so the skip-clean and fail-closed
-    paths never touch git.
+    digest. `merge_to_dev.py` uses it to stop before merging, so the advance
+    is committed on the branch rather than stranded uncommitted (review
+    finding A2). The callback fires only on the green-advance path.
     """
     if not FORK_ROOT.is_dir():
         return _skip(
@@ -1006,9 +1003,9 @@ def run(
             "source."
         )
         if on_baseline_advanced is not None:
-            # Persist the advance now, before control returns to a caller that
-            # may `git checkout dev` -- otherwise the write is stranded
-            # uncommitted and never enters the merge (review finding A2).
+            # The caller acts before it may `git checkout dev`; otherwise the
+            # write is stranded uncommitted and never enters the merge (review
+            # finding A2).
             on_baseline_advanced(LOCK_PATH, digest)
         return 0
 

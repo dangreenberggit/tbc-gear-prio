@@ -1,10 +1,8 @@
 name: verify
 
-# Runs on every push and every PR into dev/main. No secrets, no native binary:
-# PLAN.md's three seams (GearSource, SimRunner, Store) all have recorded
-# adapters, so the whole engine is designed to run offline from committed
-# fixtures (see docs/verification-log.md). Green CI is the standing proof
-# that path still works.
+# Runs on every push and every PR into dev/main. No secrets, no native binary.
+# It runs what local `pnpm verify` runs, and so leaves out the old CLI
+# pipeline's recorded-fixture tests (`pnpm verify:pipeline`).
 on:
   push:
   pull_request:
@@ -30,27 +28,21 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # vendor/ is gitignored; skeleton:check needs the pinned APL (and
-      # hardening soft-checks use db.json). Restore from data/wowsims.lock.json
-      # without rewriting the lock.
+      # vendor/ is gitignored; skeleton:check needs the pinned APL. Restore from
+      # data/wowsims.lock.json without rewriting the lock.
       - run: pnpm run sync:wowsims:restore
 
       # vendor/atlasloot is gitignored too. Restoring it is what turns the two
       # atlasloot gates in `verify` from a skip into a real check: without the
       # Lua present they pass vacuously, and the committed parse
-      # (data/faction_ids.json, which rep-tables:check depends on) would never
-      # be compared against its source. Ticket 69.
+      # (data/faction_ids.json) would never be compared against its source.
+      # Ticket 69.
       - run: pnpm run sync:atlasloot:restore
 
-      # GH_TOKEN is for the upstream-drift:warn step at the tail of verify: it
-      # shells out to `gh api`, which in Actions has no credentials unless one
-      # is passed explicitly. Without it the drift check never ran here at all
-      # -- run 32504123312 reported "CHECK DID NOT RUN", and before that fix it
-      # reported "in sync with the pin" while checking nothing. Read-only; the
-      # step is warn-only and cannot fail the build either way. Ticket 245.
+      # The old CLI pipeline's checks are in `verify:pipeline`, which runs on
+      # demand only. Running it here would need GH_TOKEN: ${{ github.token }}
+      # for its upstream-drift:warn step (ticket 245).
       - run: pnpm run verify
-        env:
-          GH_TOKEN: ${{ github.token }}
 
       # PLAN.md §8.1: regenerating packages/core/src/proto/ from the pinned
       # data/proto/*.proto must reproduce the committed output exactly. A diff

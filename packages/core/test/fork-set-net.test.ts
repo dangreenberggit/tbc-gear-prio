@@ -31,16 +31,17 @@ import { describe, expect, it, vi } from "vitest";
 import { SIM_ORDER, type SimOrderName } from "../src/slots.js";
 import {
   forkPresent,
+  gearHitStats,
   importForkUpgrades,
   statsOnlyItemEp,
   tracedRank,
-  zeroHitStats,
 } from "./fork-engine-harness.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 // Every feral run reads hit (ticket 830), so each meta repair searches with the
-// hit term, and several cases run 15-27 s alone, near the 30 s default.
+// hit term, and the slowest case ran 27 s alone on 2026-12-08, near the 30 s
+// default.
 vi.setConfig({ testTimeout: 120_000 });
 
 /* ------------------------------------------------------------------ *
@@ -488,7 +489,7 @@ async function runScenario(scenario: Scenario): Promise<{
 }> {
   // The fake sim answers in microtasks, so without this the file never gives
   // the event loop back. Since every feral run reads hit (ticket 830), the
-  // file runs for minutes, and vitest's worker reported
+  // file runs for over a minute, and vitest's worker reported
   // `Timeout calling "onTaskUpdate"`. `setImmediate`, not `setTimeout`: only
   // the former lets the loop read the worker's pending messages first.
   await new Promise((resolve) => setImmediate(resolve));
@@ -568,7 +569,7 @@ async function runScenario(scenario: Scenario): Promise<{
       : new AbortController();
   const sim = {
     version: () => Promise.resolve(SIM_VERSION),
-    computeStats: zeroHitStats,
+    computeStats: await gearHitStats("feral"),
     run: (req: RaidSimRequest, opts: SimRunOpts): Promise<SimObservation> => {
       runCount += 1;
       if (scenario.concurrency !== undefined) {
@@ -1841,7 +1842,7 @@ describe.skipIf(!forkPresent)(
       // The sweep reaches a 4pc increment that breaks Thunderheart (k >= 2).
       expect(fourPcIncrementsWithBreaks).toBeGreaterThan(0);
       // Every feral run reads hit (ticket 830), so each repair searches with
-      // the hit term; alone, this sweep took 57 s on 2026-11-09.
+      // the hit term; alone, this sweep took 27 s on 2026-12-08.
     }, 180_000);
   }
 );

@@ -92,9 +92,10 @@ A pipe reports the **last** command's status, so append
    pnpm -C <pair> equip-eligibility:check
    pnpm -C <pair> fork-universes:check
    pnpm -C <pair> verify
+   pnpm -C <pair> verify:pipeline
    ```
 
-   If `pool-listings:check` fails inside `verify`, stop and report: the fork
+   If `pool-listings:check` fails inside `verify:pipeline`, stop and report: the fork
    lock and the engine lock now name different upstream commits, and the
    listings disagree until the engine moves (ADR-0036 Consequence 3).
 
@@ -245,8 +246,8 @@ makes equippable.
 `watchedRefs`. `sync:wowsims` runs `--update`, which copies `watchedRefs`
 forward unchanged, so move it explicitly with `--watch-ref`.
 
-**`pnpm verify` does not run `sync_wowsims.py --check`.** The verify chain ends at
-`upstream-drift:warn`, which exits 0 on every branch by design. Run the check by
+**Neither `pnpm verify` nor `pnpm verify:pipeline` runs `sync_wowsims.py --check`.**
+`verify:pipeline` runs `upstream-drift:warn`, which exits 0 on every branch by design. Run the check by
 hand and paste the `in sync.` line into your report:
 
 ```bash
@@ -411,6 +412,7 @@ pnpm -C <pair> ep-presets:check
 pnpm -C <pair> fork-lint:check
 pnpm -C <pair> fork-tests:check
 pnpm -C <pair> verify
+pnpm -C <pair> verify:pipeline
 ```
 
 The five `require_pinned_fork` gates exit 2 between the fork commit and this lock
@@ -513,7 +515,9 @@ ADR-0030 Consequence 4 accepts that risk; ticket 355 was filed when it bit.
    set `pushed: true` in `<main-folder>/data/wowsims-fork.lock.json` and commit
    it directly on `dev` in the main folder, as `64443dc4` ("Mark fork
    316326a95 as pushed") did; `.githooks/pre-commit` allows a plain commit on
-   `dev`.
+   `dev`. The verify pass cache leaves the `pushed` value out of its key
+   (`PUSHED_VALUE` in `scripts/verify_cache.mjs`), so this commit alone does
+   not make the next `pnpm verify` run the gates again.
 
 The push comes after the merge into `dev` because, in a pair, the fork lock's
 `branch` gets the fork commit only at landing (paired-worktrees.md "Land it on

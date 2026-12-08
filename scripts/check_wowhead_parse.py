@@ -2,7 +2,7 @@
 """Pin what `parse_wowhead_source` reads from a Wowhead Source cell.
 
 The builder has no Python unit-test runner, so the parse cases a universe
-depends on are pinned here and run by `pnpm verify`
+depends on are pinned here and run by `pnpm verify:pipeline`
 (`pnpm wowhead-parse:check`). A universe row would only show a wrong parse
 after a regeneration, and a reader could not tell which input caused it.
 

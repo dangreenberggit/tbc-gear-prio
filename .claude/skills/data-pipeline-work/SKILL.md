@@ -18,13 +18,14 @@ would have failed.
 
 ## What `pnpm verify` already covers
 
-Three gates run on every verify, and all three are **AtlasLoot-only**:
+Two gates run on every verify, and both are **AtlasLoot-only**:
 
 | gate | catches |
 | --- | --- |
 | `sync:atlasloot:verify-local` | vendored Lua drifting from the lockfile (rule 1) |
 | `atlasloot:regen:check` | the 4 committed parse outputs, plus `tier-sets.json` and one `<spec>-tokens.json` per spec in the spec registry when `vendor/wowsims/db.json` is present, not reproducing (rule 2) |
-| `rep-tables:check` | two faction names collapsing to one key (rule 4, invariant 4 in `check_rep_tables.py`) |
+
+`pnpm verify:pipeline` runs the checks of `data/` artifacts that only the old CLI pipeline reads, `rep-tables:check` among them (rule 4, invariant 4 in `check_rep_tables.py`). Run it after any change under `data/`.
 
 On any other input these rules are yours to apply by hand. The trap is a green
 `pnpm verify` on a **non-AtlasLoot** change: it says nothing about that input's
@@ -112,4 +113,4 @@ Every box checked, or a line saying why it does not apply:
 - [ ] Every lossy step has a check that fails on collision.
 - [ ] `packages/core/` grepped for each falsified field name and count, every
       hit resolved.
-- [ ] `pnpm verify` green.
+- [ ] `pnpm verify` and `pnpm verify:pipeline` green.

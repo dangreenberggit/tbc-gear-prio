@@ -660,10 +660,12 @@ def is_device(path: Path) -> bool:
     return stat.S_ISCHR(mode) or stat.S_ISBLK(mode)
 
 
-# The paths the agent sandbox leaves as empty files, from the 17 seen in
-# tickets 709 and 713. They name Claude Code's write-protected paths, so a
-# Claude Code update can add one; the merge then refuses again, naming no
-# lost work, and the fix is to add the name here.
+# The paths the agent sandbox leaves as empty files: the 17 seen in tickets
+# 709 and 713, and those in the main folder's ignored files on 2026-12-07.
+# They name Claude Code's write-protected paths, so a Claude Code update can
+# add one; the merge then refuses again, naming no lost work, and the fix is
+# to add the name here. scripts/verify_cache.mjs reads this list from this
+# file, so keep one quoted path per line.
 SANDBOX_STUBS = frozenset(
     {
         ".bash_profile",
@@ -681,8 +683,21 @@ SANDBOX_STUBS = frozenset(
         ".claude/loop.md",
         ".claude/output-styles",
         ".claude/routines",
+        ".claude/scheduled_tasks.json",
         ".claude/settings.local.json",
         ".claude/workflows",
+        ".env.development",
+        ".env.development.local",
+        ".env.local",
+        ".env.production",
+        ".env.production.local",
+        ".env.test",
+        ".env.test.local",
+        ".yarnrc",
+        ".yarnrc.yml",
+        "bunfig.toml",
+        "package-lock.json",
+        "yarn.lock",
     }
 )
 

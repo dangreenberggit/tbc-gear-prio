@@ -18,7 +18,7 @@ payload shipped the bare base sentence. A reader of the artifact then has no
 way to learn why 376 items are missing from the pool. Caught in pre-merge
 review (A1/ST3), not by any check -- hence this one.
 
-Run via `pnpm verify` (`pnpm policy-notes:check`), or by hand:
+Run via `pnpm verify:pipeline` (`pnpm policy-notes:check`), or by hand:
 
     python scripts/check_policy_notes.py
 

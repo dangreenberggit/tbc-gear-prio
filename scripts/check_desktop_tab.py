@@ -31,17 +31,26 @@ CI has none. Run it by hand before a fork re-pin that `dev` will receive
 (ADR-0036 Consequence 1; `docs/agents/upstream-catch-up.md` § 5).
 
 Modes:
-  (default)         build (make wowsimtbc) unless --no-build, start the packaged
-                    binary on :3333, run the byte check, then for every gated
+  (default)         build unless --no-build (the user bundle without the
+                    fixture flag when make would rebuild it, then make
+                    wowsimtbc), start the packaged binary on :3333, run the byte check, then for every gated
                     spec (GATED at --phase) run the harness at
                     --candidates (default 40) and assert (a)-(f) and (h).
                     --spec S runs one spec. --full uncaps and skips (h) (no
                     golden for an uncapped run). A byte mismatch fails the gate.
+                    A green run of every gated spec on a clean, built fork
+                    writes data/wowsims-fork-desktop.lock.json; a red run
+                    prints the commit it names and whether that pass used
+                    today's goldens.
   --serve-args S    extra flags for the server (e.g. "--usefs=true --wasm=true"
                     for the N1 negative).
   --update-golden   after the byte check and (a)-(f) pass, rewrite the committed
                     golden readback of each spec run. A deliberate act -- read
                     data/desktop-gate/README.md first.
+  --accept-last     write each spec's golden from its last run (the one that
+                    printed the diff), after re-running (a)-(f) on it, when
+                    that run was built, at the clean fork HEAD, with no byte
+                    mismatch and no --serve-args. No build, no server.
   --bytes-only      just the Q1 byte comparison of dist/tbc against the origin.
   --compare A B     just T1-T4 on two existing readback JSONs (--cross-transport
                     reports T3 without asserting it).
@@ -52,6 +61,8 @@ Exit 0 pass, 1 a failing assertion or finding, 2 could not run.
 from __future__ import annotations
 
 import argparse
+import datetime
+import hashlib
 import json
 import os
 import signal
@@ -74,6 +85,12 @@ DIST = FORK_ROOT / "dist/tbc"
 HARNESS = ROOT / "scripts/tab-harness/run-tab-cdp.mjs"
 SCRATCH = ROOT / ".scratch/desktop-gate"
 GOLDEN_DIR = ROOT / "data/desktop-gate"
+# Written by a green default run (lock_due): the last fork commit every
+# gated spec passed at, and a digest of the goldens it passed against.
+DESKTOP_LOCK = ROOT / "data/wowsims-fork-desktop.lock.json"
+# The fork makefile rebuilds the bundle only when a source is newer than
+# this stamp (makefile, `$(OUT_DIR)/bundle/.dirstamp`).
+BUNDLE_STAMP = DIST / "bundle/.dirstamp"
 
 # The three readback fields (h) compares. A whitelist, not a blocklist: every
 # other key a readback carries -- wall clock, request counts, provenance -- is
@@ -347,7 +364,51 @@ def port_held(port: int) -> bool:
         return s.connect_ex(("127.0.0.1", port)) == 0
 
 
+BUNDLE_STEPS = [
+    ["node", "node_modules/typescript/bin/tsc", "--noEmit"],
+    # make runs `npx tsx`, whose IPC pipe the agent sandbox refuses (`listen
+    # EPERM`, ticket 860); tsx's loader runs the same script without it.
+    ["node", "--import", "tsx", "vite.build-workers.mts"],
+    ["npx", "vite", "build"],
+]
+
+
+def build_user_bundle() -> None:
+    """Build dist/tbc's bundle as make's bundle rule does, when make would
+    rebuild it, then touch the stamp so make keeps it. The fixture flag is
+    dropped from the environment, so the packaged app never carries the
+    layout harness's fixture loader. The bundle's generated inputs come
+    first: made after the bundle, they would send make back into its own
+    bundle rule."""
+    rc = subprocess.run(
+        ["make", "-C", str(FORK_ROOT), "proto", "go-to-ts"],
+        check=False, env=go_env.go_build_env(),
+    ).returncode
+    if rc != 0:
+        eprint(f"{CHECK_NAME}: make proto go-to-ts failed (rc {rc}).")
+        raise SystemExit(2)
+    stale = subprocess.run(
+        ["make", "-q", "-C", str(FORK_ROOT), "dist/tbc/bundle/.dirstamp"],
+        check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    ).returncode != 0
+    if not stale:
+        return
+    env = {k: v for k, v in os.environ.items() if k != "VITE_TBC_TAB_FIXTURES"}
+    # The worker build writes into dist/tbc, which make's asset rules create
+    # before its bundle rule runs; on a fresh checkout this runs first.
+    DIST.mkdir(parents=True, exist_ok=True)
+    for step in BUNDLE_STEPS:
+        eprint(f"{CHECK_NAME}: building the user bundle ({' '.join(step)})...")
+        rc = subprocess.run(step, check=False, cwd=str(FORK_ROOT), env=env).returncode
+        if rc != 0:
+            eprint(f"{CHECK_NAME}: {' '.join(step)} failed (rc {rc}).")
+            raise SystemExit(2)
+    BUNDLE_STAMP.parent.mkdir(parents=True, exist_ok=True)
+    BUNDLE_STAMP.touch()
+
+
 def build() -> None:
+    build_user_bundle()
     eprint(f"{CHECK_NAME}: building (make wowsimtbc)...")
     rc = subprocess.run(
         ["make", "-C", str(FORK_ROOT), "wowsimtbc"],
@@ -827,18 +888,31 @@ def assert_gate(rb: dict, candidates: int, spec: str, phase: int) -> tuple[bool,
 Harness = Callable[[Path, int, str, int], dict]
 
 
+def last_run_path(spec: str) -> Path:
+    return SCRATCH / f"last-run-{spec}.json"
+
+
 def check_spec(spec: str, phase: int, candidates: int, bytes_rc: int,
-               update_golden: bool, harness: Harness = run_harness) -> int:
+               update_golden: bool, harness: Harness = run_harness,
+               facts: dict | None = None) -> int:
     """Run and judge one spec: 0 pass, 1 fail, 2 could not run (the harness
     gave no readback, or (h) found no golden). `harness` is the seam the
-    verdict checks replace with a stand-in."""
+    verdict checks replace with a stand-in. `facts` (run_facts) is stamped on
+    the saved readback as `gateRun`, which --accept-last checks."""
     started = time.monotonic()
     print(f"{CHECK_NAME}: {spec}: running harness (candidates={candidates})...")
+    out = last_run_path(spec)
     try:
-        rb = harness(SCRATCH / f"last-run-{spec}.json", candidates, spec, phase)
+        rb = harness(out, candidates, spec, phase)
     except HarnessFailed as exc:
         print(f"{CHECK_NAME}: {spec}: could not run -- {exc}")
         return 2
+    if facts is not None:
+        rb = {**rb, "gateRun": {**facts, "bytesRc": bytes_rc, "phase": phase,
+                                "candidates": candidates}}
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(rb, indent=2, ensure_ascii=False) + "\n",
+                       encoding="utf-8", newline="\n")
     print(f"{CHECK_NAME}: {spec}: assertions:")
     gate_ok, _ = assert_gate(rb, candidates, spec, phase)
 
@@ -875,27 +949,166 @@ def check_spec(spec: str, phase: int, candidates: int, bytes_rc: int,
 
 
 def check_specs(specs: list[str], phase: int, candidates: int, bytes_rc: int,
-                update_golden: bool,
-                harness: Harness = run_harness) -> dict[str, int]:
+                update_golden: bool, harness: Harness = run_harness,
+                facts: dict | None = None) -> dict[str, int]:
     """Each spec's exit code, in run order. One spec that could not run does
     not stop the next: every spec gets a verdict and overall_rc decides."""
     return {
         spec: check_spec(spec, phase, candidates, bytes_rc, update_golden,
-                         harness)
+                         harness, facts)
         for spec in specs
     }
 
 
-def main() -> int:
+# --- --accept-last and the desktop lock -------------------------------------
+
+def fork_clean() -> bool:
+    """Whether `git status` shows the fork clone no change and no untracked
+    file; False when git cannot say."""
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(FORK_ROOT), "status", "--porcelain"],
+            check=False, capture_output=True, text=True, timeout=60,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out.returncode == 0 and out.stdout.strip() == ""
+
+
+def run_facts(built: bool, serve_args: list[str]) -> dict:
+    """What a run is, recorded before it builds: the fork commit and whether
+    its tree is clean, whether the binary was built, and the server flags."""
+    return {"forkCommit": fork_head(), "forkClean": fork_clean(),
+            "built": built, "serveArgs": serve_args}
+
+
+def accept_refusal(run: dict | None, head: str, clean: bool, phase: int,
+                   candidates: int) -> str | None:
+    """Why --accept-last must not write a golden from a run with provenance
+    `run`, or None when it may: the run must be one a default run at this
+    clean fork HEAD would have made."""
+    if not run:
+        return ("the last run recorded no provenance; run pnpm "
+                "desktop-gate:check again.")
+    if candidates == 0:
+        return "an uncapped run has no golden."
+    if (run.get("phase"), run.get("candidates")) != (phase, candidates):
+        return (f"the last run was phase {run.get('phase')} cap "
+                f"{run.get('candidates')}, not phase {phase} cap {candidates}.")
+    if not run.get("built"):
+        return "the last run used --no-build, so its binary may not be this commit's."
+    if run.get("serveArgs"):
+        return f"the last run passed --serve-args {' '.join(run['serveArgs'])}."
+    if head == "unknown" or run.get("forkCommit") != head:
+        return (f"the last run was at fork {run.get('forkCommit')}; the fork "
+                f"is at {head}.")
+    if not run.get("forkClean"):
+        return "the fork had uncommitted changes when the last run started."
+    if not clean:
+        return "the fork has uncommitted changes now."
+    return golden_refusal(run.get("bytesRc", 1), True)
+
+
+def accept_last(spec: str, phase: int, candidates: int) -> int:
+    """Write `spec`'s golden from its last recorded run: 0 written, 1
+    refused, 2 no last run to read."""
+    path = last_run_path(spec)
+    try:
+        rb = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"{CHECK_NAME}: {spec}: no last run to accept -- {exc}")
+        return 2
+    refusal = accept_refusal(rb.get("gateRun"), fork_head(), fork_clean(),
+                             phase, candidates)
+    if refusal is None:
+        print(f"{CHECK_NAME}: {spec}: assertions on the last run:")
+        gate_ok, _ = assert_gate(rb, candidates, spec, phase)
+        refusal = golden_refusal(0, gate_ok)
+    if refusal:
+        print(f"{CHECK_NAME}: {spec}: refusing to write a golden -- {refusal}")
+        return 1
+    write_golden(rb, spec, phase, candidates)
+    return 0
+
+
+def goldens_digest(specs: list[str], phase: int, candidates: int) -> str:
+    """sha256 over each gated spec's golden, its repo-relative name and bytes."""
+    h = hashlib.sha256()
+    for spec in sorted(specs):
+        path = golden_path(spec, phase, candidates)
+        name = path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.name
+        h.update(name.encode() + b"\0" + path.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def lock_due(args: argparse.Namespace, rc: int, facts: dict, head_now: str) -> bool:
+    """Whether this run may write DESKTOP_LOCK: a green default run of every
+    gated spec on a binary built from a clean fork that did not move."""
+    return (rc == 0 and args.spec is None and not args.full
+            and not args.update_golden and not args.accept_last
+            and not args.serve_args and args.build
+            and args.candidates == DEFAULT_CANDIDATES
+            and args.phase == DESKTOP_PHASE
+            and facts["forkClean"] and facts["forkCommit"] != "unknown"
+            and facts["forkCommit"] == head_now)
+
+
+def write_desktop_lock(specs: list[str], head: str) -> None:
+    doc = {
+        "forkCommit": head,
+        "goldensDigest": goldens_digest(specs, DESKTOP_PHASE, DEFAULT_CANDIDATES),
+        "specs": specs,
+        "cpuCount": os.cpu_count(),
+        "passedAt": datetime.datetime.now(datetime.timezone.utc)
+        .isoformat(timespec="seconds"),
+        "_comment": (
+            "Written by scripts/check_desktop_tab.py after a green default run "
+            "(every gated spec, built, clean fork): forkCommit is the last fork "
+            "commit the desktop gate passed at, and goldensDigest is "
+            "goldens_digest over the goldens it passed against. After a red "
+            "run, the gate prints whether this commit passed with today's "
+            "goldens. Commit it with the re-pin, as the layout lock is."
+        ),
+    }
+    DESKTOP_LOCK.parent.mkdir(parents=True, exist_ok=True)
+    DESKTOP_LOCK.write_text(json.dumps(doc, indent=2) + "\n",
+                            encoding="utf-8", newline="\n")
+    print(f"{CHECK_NAME}: recorded the pass in "
+          f"{DESKTOP_LOCK.relative_to(ROOT).as_posix()} -- commit it.")
+
+
+def last_pass_line(lock: dict | None, digest: str) -> str:
+    """One line on the last recorded pass, printed after a red run."""
+    if not lock:
+        return f"{CHECK_NAME}: no record of a full pass ({DESKTOP_LOCK.name} absent)."
+    same = "these goldens" if lock.get("goldensDigest") == digest else "other goldens"
+    return (f"{CHECK_NAME}: last full pass: fork {lock.get('forkCommit')} at "
+            f"{lock.get('passedAt')} with {same}.")
+
+
+def read_desktop_lock() -> dict | None:
+    try:
+        return json.loads(DESKTOP_LOCK.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+DEFAULT_CANDIDATES = 40
+
+
+def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser()
     ap.add_argument("--build", dest="build", action="store_true", default=True)
     ap.add_argument("--no-build", dest="build", action="store_false")
     ap.add_argument("--full", action="store_true", help="uncapped run")
-    ap.add_argument("--candidates", type=int, default=40)
+    ap.add_argument("--candidates", type=int, default=DEFAULT_CANDIDATES)
     ap.add_argument("--serve-args", default="")
     ap.add_argument("--update-golden", action="store_true",
                     help="rewrite the committed golden readback (deliberate act "
                          "-- see data/desktop-gate/README.md)")
+    ap.add_argument("--accept-last", action="store_true",
+                    help="write each spec's golden from its last run, which "
+                         "printed the diff (see data/desktop-gate/README.md)")
     ap.add_argument("--bytes-only", action="store_true")
     ap.add_argument("--origin", default=ORIGIN)
     ap.add_argument("--compare", nargs=2, metavar=("A", "B"))
@@ -903,7 +1116,11 @@ def main() -> int:
     ap.add_argument("--spec", default=None,
                     help="one spec id (default: every spec in GATED at --phase)")
     ap.add_argument("--phase", type=int, default=DESKTOP_PHASE)
-    args = ap.parse_args()
+    return ap
+
+
+def main() -> int:
+    args = parser().parse_args()
 
     # --compare: no server, no node -- just T1-T4 on two JSONs.
     if args.compare:
@@ -916,17 +1133,28 @@ def main() -> int:
         ok = _passed(res, args.cross_transport)
         return 0 if ok else 1
 
+    specs = [args.spec] if args.spec else gated_specs(args.phase)
+    if not specs:
+        eprint(f"{CHECK_NAME}: no spec has a GATED entry at phase {args.phase}.")
+        return 2
+
+    if args.accept_last:
+        candidates = 0 if args.full else args.candidates
+        rcs = {spec: accept_last(spec, args.phase, candidates) for spec in specs}
+        rc = overall_rc(list(rcs.values()))
+        verdicts = ", ".join(f"{spec} {['written', 'refused', 'no run'][r]}"
+                             for spec, r in rcs.items())
+        print(f"{CHECK_NAME}: accept-last: {verdicts}.")
+        return rc
+
     refuse_old_node()
 
     # --bytes-only: byte check against a running origin (no build, no run).
     if args.bytes_only:
         return bytes_check(args.origin)
 
-    specs = [args.spec] if args.spec else gated_specs(args.phase)
-    if not specs:
-        eprint(f"{CHECK_NAME}: no spec has a GATED entry at phase {args.phase}.")
-        return 2
     serve_args = args.serve_args.split() if args.serve_args else []
+    facts = run_facts(args.build, serve_args)
     if args.build:
         build()
     server = start_server(serve_args)
@@ -937,7 +1165,7 @@ def main() -> int:
             return 2
         candidates = 0 if args.full else args.candidates
         rcs = check_specs(specs, args.phase, candidates, brc,
-                          args.update_golden)
+                          args.update_golden, facts=facts)
         if brc != 0:
             print("  (bytes) FAIL: the served bundle differs from dist/tbc; "
                   "the mismatch list is printed above.")
@@ -946,6 +1174,16 @@ def main() -> int:
             f"{spec} {VERDICT_WORDS[r]}" for spec, r in rcs.items()
         )
         print(f"{CHECK_NAME}: {VERDICT_WORDS[rc]} ({verdicts}).")
+        if lock_due(args, rc, facts, fork_head()):
+            write_desktop_lock(specs, facts["forkCommit"])
+        elif (rc != 0 and not args.update_golden
+              and (args.phase, candidates) == (DESKTOP_PHASE, DEFAULT_CANDIDATES)):
+            try:
+                digest = goldens_digest(gated_specs(DESKTOP_PHASE), DESKTOP_PHASE,
+                                        DEFAULT_CANDIDATES)
+            except OSError:
+                digest = "unreadable"
+            print(last_pass_line(read_desktop_lock(), digest))
         return rc
     finally:
         server.terminate()

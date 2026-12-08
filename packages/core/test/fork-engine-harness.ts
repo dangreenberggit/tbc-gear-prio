@@ -160,19 +160,83 @@ export async function statsOnlyItemEp(
   return (itemId) => epScore(getItem(itemId)?.stats ?? [], weights);
 }
 
+type HitStatsRead = (
+  req: Readonly<Record<string, unknown>>
+) => Promise<{ stats: number[]; pseudoStats: number[] }>;
+
 /**
- * A stats read for fakes whose runs need no hit cap: every hit slot reads 0%,
- * so a hit-budget spec gets the whole cap as its budget. The fork's
- * `SimRunner.computeStats` is required (ticket 830).
+ * A stats read for fakes, as the sim gives with no hit from talents or buffs:
+ * the hit slot of `spec`'s budget reads the hit rating of the request's gear
+ * (the fork's `gearHitRating`, a set-less or set-kept copy counted as its
+ * item) over the spec's rating per percent, and every other slot reads 0. A
+ * read that gave 0% for every request would make the engine see each layout
+ * whose gear moves hit as a set bonus that moves hit, and rebuild it (fork
+ * `engine/hit-budget.ts` `makeRequestsPerLayout`), so a request with no gear
+ * throws. The fork's `SimRunner.computeStats` is required (ticket 830).
  */
-export function zeroHitStats(): Promise<{
-  stats: number[];
-  pseudoStats: number[];
-}> {
-  return Promise.resolve({
-    stats: [],
-    pseudoStats: new Array<number>(25).fill(0),
-  });
+export async function gearHitStats(spec: string): Promise<HitStatsRead> {
+  type Item = { id?: number; enchant?: number; gems?: number[] };
+  const [caps, profiles, copies] = await Promise.all([
+    importForkUpgrades<{
+      gearHitRating: (
+        equipment: ReadonlyArray<{
+          id?: number;
+          enchant?: number;
+          gems: number[];
+        }>,
+        stat: number
+      ) => number;
+    }>("engine/caps.ts"),
+    importForkUpgrades<{
+      CAP_PROFILE_BY_SPEC: Readonly<
+        Record<
+          string,
+          {
+            hitStat: number;
+            ratingPerPercent: number;
+            repair: { kind: string; hitPercentPseudoStat?: number };
+          }
+        >
+      >;
+    }>("engine/cap-profile.ts"),
+    importForkUpgrades<{
+      SET_LESS_ID_OFFSET: number;
+      SET_KEPT_ID_OFFSET: number;
+    }>("engine/set-less-copies.ts"),
+  ]);
+  const profile = profiles.CAP_PROFILE_BY_SPEC[spec];
+  const slot = profile?.repair.hitPercentPseudoStat;
+  if (!profile || slot === undefined) {
+    throw new Error(`${spec} has no hit budget to read`);
+  }
+  const itemOf = (id: number | undefined): number => {
+    if (!id) return 0;
+    if (id >= copies.SET_KEPT_ID_OFFSET) return id - copies.SET_KEPT_ID_OFFSET;
+    if (id >= copies.SET_LESS_ID_OFFSET) return id - copies.SET_LESS_ID_OFFSET;
+    return id;
+  };
+  return (req) => {
+    const raid = req.raid as
+      | {
+          parties?: Array<{
+            players?: Array<{ equipment?: { items?: Item[] } }>;
+          }>;
+        }
+      | undefined;
+    const items = raid?.parties?.[0]?.players?.[0]?.equipment?.items;
+    if (!items?.length) {
+      throw new Error("the stats read found no gear in the request");
+    }
+    const equipment = items.map((item) => ({
+      id: itemOf(item.id),
+      enchant: item.enchant ?? 0,
+      gems: [...(item.gems ?? [])],
+    }));
+    const pseudoStats = new Array<number>(25).fill(0);
+    pseudoStats[slot] =
+      caps.gearHitRating(equipment, profile.hitStat) / profile.ratingPerPercent;
+    return Promise.resolve({ stats: [], pseudoStats });
+  };
 }
 
 /** The sim methods `tracedRank` records; the rest of the runner passes through. */
