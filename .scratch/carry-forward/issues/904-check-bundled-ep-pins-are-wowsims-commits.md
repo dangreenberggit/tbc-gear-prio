@@ -1,4 +1,5 @@
-Status: open
+Status: closed
+Verified by: `git -C vendor/tbc-new-fork ls-tree --name-only 58ea00480 ui/features/upgrades/model/data/` (no ep-weights files)
 Type: task
 Origin: docs/reviews/chore-tab-code-cleanup.md (round 2, R2-2)
 Blocks: none
@@ -26,3 +27,7 @@ ancestor of the lock's `branchedFrom` in the fork clone
 (`git merge-base --is-ancestor <pin> <branchedFrom>`), added test-first
 through the check's self-test. `scripts/check_ep_presets.py` or
 `scripts/sync_fork_universes.py` are the likely homes.
+
+## Closed 2026-12-07
+
+Nothing left to check. Fork `58ea00480` deleted the bundled EP-weight copies; the tab now reads the page's weights (`player.getEpWeights()`).

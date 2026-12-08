@@ -50,3 +50,7 @@ independent map (`ui/warlock/dps/presets.ts:56-58`).
 Either every variant a spec ships has its own weights and the tab selects
 by the page's current build, or an ADR records the single-variant choice
 with its reasoning.
+
+## Note 2026-12-07
+
+The Upgrades tab no longer has its own EP weights: fork `58ea00480` reads the page's weights, so the player picks the variant on the page. What remains of this ticket is the main repo's `data/presets/` copies, if anything still reads them.
