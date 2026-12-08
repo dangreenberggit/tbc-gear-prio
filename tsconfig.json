@@ -6,15 +6,6 @@
     },
     {
       "path": "packages/core/tsconfig.test.json"
-    },
-    {
-      "path": "apps/web"
-    },
-    {
-      "path": "apps/web/tsconfig.ui.json"
-    },
-    {
-      "path": "apps/web/tsconfig.test.json"
     }
   ]
 }

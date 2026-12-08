@@ -15,6 +15,8 @@ Exit 0 ok, 1 a check failed.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -151,7 +153,7 @@ def check_empty_sandbox_stubs_are_not_work() -> list[str]:
 
 def check_clean_tree_check_skips_stubs_in_a_real_repo() -> list[str]:
     """`has_changes` is what the merge runs, so drive it through git: the
-    17 stubs alone are clean, and one more empty file is not.
+    stubs alone are clean, and one more empty file is not.
 
     git hooks export GIT_DIR and friends, and `pnpm verify` runs from the
     pre-push hook; left set, they would point both this check's git calls
@@ -185,7 +187,7 @@ def _stub_repo_problems() -> list[str]:
         for stub in m.SANDBOX_STUBS:
             (root / stub).write_bytes(b"")
         if m.has_changes(root):
-            return ["has_changes counts the 17 empty sandbox stubs as work"]
+            return ["has_changes counts the empty sandbox stubs as work"]
         (root / "notes.md").write_bytes(b"")
         if not m.has_changes(root):
             return ["has_changes skips an empty notes.md, which can be work"]
@@ -217,6 +219,35 @@ def check_gate_run_keeps_every_flag() -> list[str]:
     )
     if check != ["py", "s.py", "--check-only"]:
         problems.append(f"check-only argv {check}")
+    return problems
+
+
+def check_layout_advance_asks_for_a_commit_and_runs_no_git() -> list[str]:
+    """A green layout gate that advances the lock stops the run and names the
+    commit to make, and runs no git: `git add` cannot write a pair's index
+    from an agent sandbox (merge log of 2026-12-07,
+    .scratch/merge-to-dev-tab-page-ep.txt in the main folder)."""
+    calls: list[list[str]] = []
+    real_run = m.run
+    m.run = lambda cmd, **kwargs: calls.append(cmd)
+    err = io.StringIO()
+    code = None
+    try:
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            m.refuse_uncommitted_layout_baseline(m.ROOT / m.LAYOUT_LOCK, "ab" * 32)
+    except SystemExit as exit_:
+        code = exit_.code
+    finally:
+        m.run = real_run
+    problems = []
+    if code in (None, 0):
+        problems.append(f"want a nonzero exit, got {code!r}")
+    if calls:
+        problems.append(f"want no commands, ran {calls}")
+    text = err.getvalue()
+    for want in (f"pnpm wt:commit {m.ROOT.name}", m.LAYOUT_LOCK, "again"):
+        if want not in text:
+            problems.append(f"want {want!r} in the message: {text!r}")
     return problems
 
 
@@ -338,6 +369,18 @@ class _Scratch:
             raise AssertionError("test setup: TOOLING_PATHS or GATE_PATHS has moved")
         self.write(wt, "scripts/check_merge_ready.py", edited)
 
+    def advance_the_layout_lock(self, wt: Path) -> None:
+        """Edit `wt`'s copy of check_layout_gate.py so its run passes and
+        advances the lock, as a green measured run does."""
+        own = (wt / "scripts" / "check_layout_gate.py").read_text(encoding="utf-8")
+        stub = (
+            "\ndef run(on_baseline_advanced=None, **kwargs):\n"
+            "    if on_baseline_advanced is not None:\n"
+            "        on_baseline_advanced(LOCK_PATH, 'ab' * 32)\n"
+            "    return 0\n\n\nif __name__ == \"__main__\":"
+        )
+        self.write(wt, "scripts/check_layout_gate.py", own.replace('\nif __name__ == "__main__":', stub, 1))
+
     def skip_devs_copy(self, wt: Path) -> None:
         """Edit `wt`'s copy of merge_to_dev.py so it never runs dev's copy."""
         own = (wt / "scripts" / "merge_to_dev.py").read_text(encoding="utf-8")
@@ -416,6 +459,25 @@ def check_real_named_run_runs_devs_copy_after_merging_dev() -> list[str]:
         problems += _passed("real named run with its review file", rc, out)
         if s.git(s.main, "rev-parse", "dev^{tree}") != s.git(s.main, "rev-parse", "chore/door^{tree}"):
             problems.append("after a real named run, dev's tree is not the branch's")
+        return problems
+
+
+def check_layout_advance_stops_a_real_run_but_not_a_check() -> list[str]:
+    """A layout gate that advances the lock stops a real named run before
+    dev moves, and lets a --check-only run through."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        s = _Scratch(Path(tmp))
+        wt = s.branch("chore/tab")
+        s.advance_the_layout_lock(wt)
+        s.write(wt, "docs/reviews/chore-tab.md", _EMPTY_REVIEW)
+        s.commit(wt, "a tab change")
+        dev_before = s.git(s.main, "rev-parse", "refs/heads/dev")
+        rc, out = s.merge_to_dev(s.main, "chore/tab")
+        problems = _refused("real run, lock advanced", rc, out, "advanced the baseline")
+        if s.git(s.main, "rev-parse", "refs/heads/dev") != dev_before:
+            problems.append("a real run that advanced the lock moved dev")
+        rc, out = s.merge_to_dev(s.main, "chore/tab", "--check-only")
+        problems += _passed("check-only run, lock advanced", rc, out)
         return problems
 
 
@@ -816,6 +878,8 @@ CHECKS = (
     check_no_branch_conflict_does_not_send_the_folder_back,
     check_named_merge_runs_only_on_dev,
     check_gate_run_keeps_every_flag,
+    check_layout_advance_asks_for_a_commit_and_runs_no_git,
+    check_layout_advance_stops_a_real_run_but_not_a_check,
     check_porcelain_reads_paths_and_rename_sources,
     check_unrelated_dirty_files_do_not_block,
     check_dirty_file_the_merge_touches_blocks,

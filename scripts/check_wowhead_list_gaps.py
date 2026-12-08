@@ -20,7 +20,7 @@ items gaps here, and a list file nobody placed cannot go unchecked.
 
 Ticket 173 asked for exactly this: an item that falls out of a universe (into
 `excludedNoSource` or through any other cause) used to change only a count in
-a report. Here it fails `pnpm verify` as `NEW GAP` naming the item.
+a report. Here it fails `pnpm verify:pipeline` as `NEW GAP` naming the item.
 
 Independence: this reads the list files and the committed universes, never a
 `*.report.json` or its `wowheadListIds`, and imports only two constants from

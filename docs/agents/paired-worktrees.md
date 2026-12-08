@@ -174,8 +174,11 @@ The owner does not.
    have checked every match and the owner has answered for each one you
    found. With no T3 tools, return
    `NEEDS_JUDGMENT: no T3 tools to check other threads`.
-1. **Pair folder: commit.** Commit everything on both branches (§ Work in
-   it says how). Done when
+1. **Pair folder: run the layout gate, then commit.** Run
+   `pnpm layout-gate:check` in the pair. A green run that prints
+   `Advanced the baseline` has rewritten
+   `data/wowsims-fork-layout.lock.json`. Commit it with everything else
+   on both branches (§ Work in it says how). Done when
    `git -C <pair> status --porcelain` and
    `git -C <pair>/vendor/tbc-new-fork status --porcelain` print nothing.
 2. **Main folder: merge the fork side.** Skip this when the pair has no fork
@@ -191,9 +194,9 @@ The owner does not.
    (the merge was not a fast-forward), take the older route below.
 3. **Main folder, on `dev`: merge.** Run `pnpm merge-to-dev <main-branch>`.
    Done when it prints `merged <main-branch> -> dev`. Add `--check-only` to
-   run the checks without merging. A green layout gate under `--check-only`
-   rewrites `data/wowsims-fork-layout.lock.json` in the pair without
-   committing it; commit that file there, or the real run refuses the pair.
+   run the checks without merging. When step 3, with or without
+   `--check-only`, prints `Advanced the baseline`, the pair's tab source
+   changed after step 1: commit the lock there and run step 3 again.
 
 What step 3 does (full list: `scripts/merge_to_dev.py`, "Named branch"):
 

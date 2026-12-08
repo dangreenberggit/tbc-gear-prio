@@ -149,6 +149,30 @@ describe("formatSummary", () => {
     );
   });
 
+  it("prints each step's wall time and the run's total, after the gates line", () => {
+    const text = formatSummary({
+      pythonSkips: [],
+      vitest: { ran: 3, skipped: 0, reasons: [] },
+      layout: null,
+      times: {
+        steps: [
+          { name: "typecheck", ms: 12_340 },
+          { name: "test", ms: 95_000 },
+          { name: "gate-git-env", ms: 40 },
+        ],
+        totalMs: 301_500,
+      },
+    });
+    const lines = text.split("\n");
+    expect(lines.indexOf("step times:")).toBeGreaterThan(
+      lines.indexOf("gates: 3 ran, 0 skipped")
+    );
+    expect(lines).toContain("   12.3s  typecheck");
+    expect(lines).toContain("   95.0s  test");
+    expect(lines).toContain("    0.0s  gate-git-env");
+    expect(lines.at(-1)).toBe("total: 301.5s");
+  });
+
   it("prints the layout line separately when given, since it is not a verify step", () => {
     const text = formatSummary({
       pythonSkips: [],

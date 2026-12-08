@@ -14,9 +14,9 @@ with nothing saying so -- it failed in the direction that looks correct, which
 is why no test caught it and why the wrong expectation got test-locked instead.
 
 This re-derives the TS side from the file rather than restating it, so the two
-cannot diverge again without `pnpm verify` going red.
+cannot diverge again without `pnpm verify:pipeline` going red.
 
-Run via `pnpm verify` (`pnpm curated-set-phase:check`).
+Run via `pnpm verify:pipeline` (`pnpm curated-set-phase:check`).
 
 Exit 0 ok, 1 drifted, 2 could not parse or `vendor/wowsims/db.json` is
 missing.

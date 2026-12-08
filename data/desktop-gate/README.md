@@ -135,14 +135,31 @@ Paste each spec's `(h)` line, which names its golden, and the command's final
 specs are gated. They go in the stage's `desktop-gate.md` when the work has a stage, and
 in the commit body when it has none.
 
+A green run of every gated spec at the default phase and cap (no `--spec`,
+`--full`, `--update-golden`, `--accept-last`, `--no-build` or
+`--serve-args`) on a fork with no uncommitted change, whose commit did not
+move during the run, also writes `data/wowsims-fork-desktop.lock.json`: the fork commit it passed at,
+a digest of the goldens it passed against, and the CPU count. Commit it with
+the re-pin, as the layout lock is. After a red run the gate prints that
+commit and whether its pass used today's goldens, so a red run at a new pin
+tells you whether the old pin passed on the same goldens without rebuilding
+it.
+
 ## Regenerating a golden
 
 **Regenerating is a deliberate act.** It is legitimate only when a change is
 *meant* to alter that spec's output — a fork re-pin, a pool rule change, an
 intended ranking change. For each such spec:
 
-1. Run `pnpm desktop-gate:check --spec <id> --update-golden`, where `<id>` is
-   the spec id in the table above, and read the diff it prints.
+1. Read the diff the red run printed under each failing `(h)` line, then
+   run `pnpm desktop-gate:check --accept-last --spec <id>`, where `<id>` is
+   the spec id in the table above. It writes the golden from that run's
+   saved readback (`.scratch/desktop-gate/last-run-<id>.json`) after
+   checking (a)-(f) again, and refuses when the run was not built, used
+   `--serve-args`, was at another fork commit, phase or cap, ran on a fork
+   with uncommitted changes, or failed the byte check. When it refuses for one of those reasons, run
+   `pnpm desktop-gate:check --spec <id> --update-golden`, which runs the
+   spec again and writes from that run.
 
    If it refuses to write because check (e) fails on a count the change is
    meant to move, update that spec's `GATED` entry and the comment above it

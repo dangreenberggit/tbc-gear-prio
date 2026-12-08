@@ -10,14 +10,12 @@ manifest to a temporary file and byte-compares that with
 regeneration, or a hand edit to a universe, fails here by file name.
 
 Why in memory: running the builder 44 times as processes and then
-`git diff --exit-code` would rewrite the tree on every `pnpm verify`; one
+`git diff --exit-code` would rewrite the tree on every run; one
 process parses `vendor/wowsims/db.json` once and takes a few seconds.
 
 Every gitignored file the builder reads is under `vendor/wowsims/` and is a key
-of `data/wowsims.lock.json` `files`, which CI restores with
-`pnpm run sync:wowsims:restore` before `pnpm verify`, so this check has no CI
-skip. Whether CI's Linux Python writes the same bytes as Windows is a
-hypothesis, untested, until the branch's first CI run (ticket 679).
+of `data/wowsims.lock.json` `files`, which `pnpm run sync:wowsims:restore`
+restores, so this check has no skip.
 
 Exit 0 every file matches, 1 a mismatch, 2 an input is missing.
 """

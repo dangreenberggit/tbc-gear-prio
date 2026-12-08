@@ -30,7 +30,8 @@
 //     (18) at 375, the first row's ΔDPS cell lies inside the table's
 //         scroll box while that box is not scrolled sideways, so a phone
 //         shows the figure without scrolling sideways (ticket 606);
-//     (17) hovering the first set-bonus figure opens its popover to the
+//     (17) on POPOVER_FIXTURES only, or the one fixture asked for:
+//         hovering the first set-bonus figure opens its popover to the
 //         right of the figure when the room right of it fits the widest
 //         popup (the component's own rule), and above it otherwise, never
 //         left or below, inside the viewport either way (ticket 605; the
@@ -46,8 +47,8 @@
 //         at least 2 px clear of it (ticket 620: the level tells two steps
 //         of one reputation-ring chain apart; steps of different chains can
 //         share a name and a level);
-//     19-22 also fail at a width where no fixture gave them anything to
-//     measure, so they cannot pass with nothing checked (ticket 425);
+//     17 and 19-22 also fail at a width where no fixture gave them anything
+//     to measure, so they cannot pass with nothing checked (ticket 425);
 //     the A1 fact: how far each below-cutoff column sits from its head;
 //     axe at 653 on every fixture, so each spec page is scanned after a
 //     result (ticket 801);
@@ -108,6 +109,14 @@ const BADGE_WIDTHS = [375, 653];
 const POPOVER_WIDEST_REM = 30;
 const POPOVER_GAP_PX = 10;
 const POPOVER_FLIP_MARGIN_PX = 6;
+// Check 17 hovers on these fixtures only: each hover costs about 3 s of fixed
+// waits, and the spec page does not change the tab's UI (owner, 2026-12-08).
+// mock-set-bonus holds the most kinds of set-bonus row; mock-long-names has
+// the widest names, which move the figure and the room right of it.
+const POPOVER_FIXTURES = new Set([
+  "mock-set-bonus.json",
+  "mock-long-names.json",
+]);
 const ROOT = '[data-testid="upgrades-tab-root"]';
 const FIXTURE_DIR = path.resolve(
   import.meta.dirname,
@@ -153,9 +162,10 @@ const check = (id, width, ok, detail) => {
   );
 };
 
-// Checks 19-22 pass on a fixture that has nothing for them to measure, so the
-// run counts what each measured at each width across all fixtures and fails
-// the check where the count stays 0 (the ticket 425 lesson).
+// Checks 19-22 pass on a fixture that has nothing for them to measure, and
+// check 17 runs on POPOVER_FIXTURES only, so the run counts what each
+// measured at each width across all fixtures and fails the check where the
+// count stays 0 (the ticket 425 lesson).
 const subjects = new Map();
 const addToSubjectCount = (id, width, count) => {
   if (!subjects.has(id)) subjects.set(id, new Map());
@@ -598,6 +608,7 @@ function judgePostRun(width, m, facts) {
 async function main() {
   const startedAt = performance.now();
   const baseline = H.readA11yBaseline();
+  const asked = askedFixture(process.argv.slice(2));
   const fixtures = fixturePaths().map((p) => ({
     name: path.basename(p),
     text: fs.readFileSync(p, "utf8"),
@@ -668,7 +679,9 @@ async function main() {
             await audit(send, "post-run", width);
           // Last at each width: the open popover must not be in the page when
           // the other checks measure it.
-          await judgePopover(send, width);
+          const hover = asked !== null || POPOVER_FIXTURES.has(name);
+          if (hover) await judgePopover(send, width);
+          addToSubjectCount(17, width, hover ? 1 : 0);
         }
       } catch (err) {
         if (!(err instanceof Unmeasured)) throw err;
@@ -685,7 +698,7 @@ async function main() {
           check(id, width, false, {
             error: "no fixture gave this check anything to measure",
           });
-    if (!askedFixture(process.argv.slice(2))) {
+    if (!asked) {
       const unmeasured = new Set(unmeasuredFixtures.map((u) => u.fixture));
       const coverage = pageCoverage({
         pagePathBySpec: H.PAGE_PATH_BY_SPEC,

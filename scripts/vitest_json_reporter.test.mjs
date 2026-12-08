@@ -52,6 +52,7 @@ function runVerifyOn(fixture) {
   try {
     mkdirSync(join(root, "scripts"));
     for (const f of [
+      "check_merge_ready.py",
       "run_verify.mjs",
       "verify_cache.mjs",
       "verify_fork_guard.mjs",

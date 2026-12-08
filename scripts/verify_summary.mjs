@@ -60,18 +60,24 @@ export function extractVitestSkips(report) {
   return { ran, skipped, reasons };
 }
 
+/** @param {number} ms */
+export function formatSeconds(ms) {
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+
 /**
  * @param {{
  *   pythonSkips: string[],
  *   vitest: {ran: number, skipped: number, reasons: string[]},
  *   layout: string | null,
+ *   times?: {steps: Array<{name: string, ms: number}>, totalMs: number},
  * }} input
  *   `vitest.ran`/`vitest.skipped` already fold in every non-fork-gated
  *   verify step as "ran 1" each — see run_verify.mjs's call site, which adds
  *   the step-level count before calling this function.
  * @returns {string}
  */
-export function formatSummary({ pythonSkips, vitest, layout }) {
+export function formatSummary({ pythonSkips, vitest, layout, times }) {
   const skippedCount = pythonSkips.length + vitest.skipped;
   const lines = [`gates: ${vitest.ran} ran, ${skippedCount} skipped`];
   if (skippedCount > 0) {
@@ -81,6 +87,13 @@ export function formatSummary({ pythonSkips, vitest, layout }) {
   }
   if (layout) {
     lines.push(layout);
+  }
+  if (times) {
+    lines.push("step times:");
+    for (const { name, ms } of times.steps) {
+      lines.push(`${formatSeconds(ms).padStart(8)}  ${name}`);
+    }
+    lines.push(`total: ${formatSeconds(times.totalMs)}`);
   }
   return lines.join("\n");
 }

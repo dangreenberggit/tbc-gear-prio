@@ -25,7 +25,10 @@
  *
  * Before the first step, verify_cache.mjs looks for a stamp left by a green
  * full run of these exact inputs, and after a green run leaves one (ticket
- * 876). TBC_VERIFY_FRESH=1 runs every step regardless.
+ * 876). When only files no other step reads changed since a stamp, it runs
+ * just the steps that read them. fork-tests:check and fork-lint:check keep a
+ * stamp each, keyed by the fork's files, so a run whose fork files already
+ * passed skips them. TBC_VERIFY_FRESH=1 runs every step regardless.
  */
 
 import { spawn, spawnSync } from "node:child_process";
@@ -41,7 +44,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { verifyWithCache } from "./verify_cache.mjs";
+import {
+  checkForkStep,
+  FORCE_VAR,
+  FORK_STEPS,
+  INERT_READERS,
+  recordForkStep,
+  verifyWithCache,
+} from "./verify_cache.mjs";
 import {
   forkFreeChange,
   forkGuard,
@@ -53,6 +63,7 @@ import {
 import {
   extractPythonSkips,
   extractVitestSkips,
+  formatSeconds,
   formatSummary,
   formatVitestFailures,
 } from "./verify_summary.mjs";
@@ -165,7 +176,22 @@ async function main() {
     root: ROOT,
     env: process.env,
     runFull: () => runSteps({ withoutFork }),
+    runInert,
   });
+}
+
+/** Runs the steps that read the files only they read. */
+async function runInert() {
+  for (const step of INERT_READERS) {
+    const start = performance.now();
+    const { code } = await run("pnpm", ["run", step], { stream: true });
+    const seconds = formatSeconds(performance.now() - start);
+    console.log(
+      `verify: ${step} ${code === 0 ? "passed" : "failed"} (${seconds})`
+    );
+    if (code !== 0) return { code };
+  }
+  return { code: 0 };
 }
 
 /**
@@ -238,6 +264,8 @@ function branchChange() {
  */
 async function runSteps({ withoutFork }) {
   const steps = verifySteps();
+  const startedAt = performance.now();
+  const stepTimes = [];
   const pythonSkips = [];
   let stepsRan = 0;
   let vitestSkips = { ran: 0, skipped: 0, reasons: [] };
@@ -249,6 +277,21 @@ async function runSteps({ withoutFork }) {
   try {
     for (const step of steps) {
       const isTest = step === "test";
+      const stepStart = performance.now();
+      const fork = FORK_STEPS.includes(step)
+        ? await checkForkStep({ root: ROOT, env: process.env, step })
+        : null;
+      if (fork?.hit) {
+        console.log(
+          `verify: ${step} cached -- it passed on these fork files at ${fork.hit.writtenAt} in ${fork.hit.root}. ${FORCE_VAR}=1 runs it again.`
+        );
+        stepTimes.push({
+          name: `${step} (cached)`,
+          ms: performance.now() - stepStart,
+        });
+        stepsRan += 1;
+        continue;
+      }
       const { code, output } = isTest
         ? // "test" resolves to `vitest run` (package.json); called directly
           // here, not via `pnpm run test --`, per run()'s doc comment.
@@ -264,6 +307,7 @@ async function runSteps({ withoutFork }) {
             { stream: true }
           )
         : await run("pnpm", ["run", step], { stream: true });
+      stepTimes.push({ name: step, ms: performance.now() - stepStart });
 
       if (code !== 0) {
         // Matches the `&&` chain's own semantics: stop on first failure.
@@ -295,11 +339,20 @@ async function runSteps({ withoutFork }) {
           pythonSkips.push(...skips);
         } else {
           stepsRan += 1;
+          if (fork) {
+            await recordForkStep({
+              root: ROOT,
+              env: process.env,
+              step,
+              key: fork.key,
+            });
+          }
         }
       }
     }
 
     let layout = null;
+    const layoutStart = performance.now();
     try {
       const { output } = await run("python", [
         "scripts/check_layout_gate.py",
@@ -315,6 +368,11 @@ async function runSteps({ withoutFork }) {
       );
     }
 
+    stepTimes.push({
+      name: "layout preview",
+      ms: performance.now() - layoutStart,
+    });
+
     const ran = stepsRan + vitestSkips.ran;
     const skipped = pythonSkips.length + vitestSkips.skipped;
     console.log(
@@ -327,6 +385,10 @@ async function runSteps({ withoutFork }) {
             reasons: vitestSkips.reasons,
           },
           layout,
+          times: {
+            steps: stepTimes,
+            totalMs: performance.now() - startedAt,
+          },
         })
     );
 

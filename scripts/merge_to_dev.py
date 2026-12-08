@@ -20,7 +20,9 @@ Steps (no branch argument, run from the branch's own checkout):
      this does and does not give (ticket 733).
   5. layout gate (Upgrades tab) -- runs only if the fork's tab source changed
      since the last green run, and only when its prereqs are present; skips
-     cleanly otherwise (ticket 325). See scripts/check_layout_gate.py.
+     cleanly otherwise (ticket 325). See scripts/check_layout_gate.py. A
+     green run that advances data/wowsims-fork-layout.lock.json stops here;
+     commit the lock and run this again, and the gate then skips.
   6. git checkout dev && git merge --no-ff <branch>
 
 Named branch (`pnpm merge-to-dev <branch>`, run from the folder that has dev
@@ -193,32 +195,24 @@ def merge_blockers(entries: list[tuple[str, str]], touched: set[str]) -> list[st
     return out
 
 
-def _commit_layout_baseline(lock_path: Path, digest: str) -> None:
-    """Commit a green-run layout-gate baseline advance onto the feature branch.
+def refuse_uncommitted_layout_baseline(lock_path: Path, digest: str) -> None:
+    """Stop after a green layout gate rewrote the lock to a new digest.
 
-    Called by check_layout_gate.run() only after a green gate run rewrites the
-    lock to a new digest, and before this script's `git checkout dev`. Commits
-    ONLY the lock file, so the advance enters the merge and the tree is clean at
-    checkout (review finding A2). Scoping to the lock alone matters because the
-    pre-commit `lint-staged` runs against `*`; the tree was verified clean
-    before the gate ran, so the lock is the only dirty path here, but the
-    explicit pathspec keeps that true even if that assumption ever weakens.
+    This script does not commit the lock: from an agent sandbox `git add`
+    cannot write a pair's index under the main folder's `.git/worktrees/`.
+    The lock stays rewritten in the branch's folder for the caller to commit;
+    the next run then finds the digest unchanged and skips the gate.
     """
-    rel = os.path.relpath(lock_path, ROOT)
-    add = run(["git", "add", "--", rel])
-    if add.returncode != 0:
-        die("layout gate advanced the baseline but `git add` of the lock failed")
-    msg = (
-        f"Advance Upgrades-tab layout baseline to {digest[:12]}\n\n"
-        "The layout gate ran green against changed tab source and rewrote\n"
-        "data/wowsims-fork-layout.lock.json. Commit the advance on the feature\n"
-        "branch so it enters this merge and the next qualifying merge skips the\n"
-        "~2m19s re-test of the same source."
+    rel = Path(os.path.relpath(lock_path, ROOT)).as_posix()
+    die(
+        f"the layout gate passed and advanced the baseline to {digest[:12]} in "
+        f"{ROOT / rel}, which this script does not commit. Commit it: in a pair, "
+        f"from the main folder, `pnpm wt:commit {ROOT.name} -m \"Advance "
+        f"Upgrades-tab layout baseline\" -- {rel}`; elsewhere, "
+        f"`git -C {ROOT} commit -m \"Advance Upgrades-tab layout baseline\" -- {rel}`. "
+        "Then run merge-to-dev again: the gate skips, and verify reruns only "
+        "format:check, because no other verify step reads the lock"
     )
-    commit = run(["git", "commit", "-m", msg, "--", rel])
-    if commit.returncode != 0:
-        die("layout gate advanced the baseline but committing the lock failed")
-    print(f"committed layout baseline advance ({rel}) onto {ROOT.name}'s branch")
 
 
 def named_mode_problem(current: str, target: str) -> str | None:
@@ -441,14 +435,11 @@ def merge_named(args: argparse.Namespace) -> int:
     if args.check_only:
         return 0
 
-    # The gates checked `tip`. A green layout gate may add one commit holding
-    # only its lock; any other movement means the checked tree is not the one
-    # about to be merged.
+    # The gates checked `tip`; any movement means the checked tree is not the
+    # one about to be merged.
     after = rev_parse(branch_ref)
     if after != tip:
-        changed = git_out("diff", "--name-only", tip, after).splitlines()
-        if rev_parse(f"{after}^") != tip or changed != [LAYOUT_LOCK]:
-            die(f"{target} moved from {tip[:9]} to {after[:9]} while the gates ran; {kept}; run this again")
+        die(f"{target} moved from {tip[:9]} to {after[:9]} while the gates ran; {kept}; run this again")
     # An edit or a branch switch in the worktree during the gates would mean
     # verify checked files that are not in `after`.
     problem = worktree_problem(wt, target, after)
@@ -571,15 +562,12 @@ def main() -> int:
     # missing) returns 2 and blocks it too. See scripts/check_layout_gate.py and
     # ticket 325.
     #
-    # A green run advances data/wowsims-fork-layout.lock.json. That write lands
-    # AFTER the clean-tree check above, so without this callback it would ride
-    # onto dev uncommitted or trip a merge conflict, and the ~2m19s re-test would
-    # be re-paid on the next qualifying merge (review finding A2). The callback
-    # commits the advance onto the feature branch BEFORE `git checkout dev`, so
-    # the tree is clean at checkout and the new digest enters the merge.
+    # A green run advances data/wowsims-fork-layout.lock.json after the
+    # clean-tree check above. Merging then would leave the advance uncommitted
+    # (review finding A2), so the run stops and names the commit to make.
     print("\n=== layout gate (Upgrades tab) ===")
     layout_rc = check_layout_gate.run(
-        on_baseline_advanced=_commit_layout_baseline if not args.check_only else None
+        on_baseline_advanced=None if args.check_only else refuse_uncommitted_layout_baseline
     )
     if layout_rc == 2:
         die("layout gate could not run — the cause is printed above", layout_rc)

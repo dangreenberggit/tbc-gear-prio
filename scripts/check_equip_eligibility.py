@@ -12,7 +12,7 @@ This script is that guarantee. It runs the exporter
 (`scripts/equip-eligibility/export_equip_eligibility.mts`) against the fork and
 compares the result to the committed JSON. A fork-side change
 to `canEquipItem`, to `capabilities_auto_gen.ts`, or to `db.json` shows up here
-as a diff on the next `pnpm verify` rather than as a wrong pool listing.
+as a diff on the next `pnpm verify:pipeline` rather than as a wrong pool listing.
 
 It also checks the one hand-written thing this mechanism still needs: the
 slug -> fork-spec-name map, written in packages/core/src/spec-registry.json and
@@ -32,7 +32,7 @@ data/wowsims-fork.lock.json pins: the committed JSON describes the pinned
 commit, so re-deriving it from some other commit compares two different
 questions. Same rule as scripts/generate_sim_implemented_effects.py.
 
-Run via `pnpm verify` (`pnpm equip-eligibility:check`).
+Run via `pnpm verify:pipeline` (`pnpm equip-eligibility:check`).
 
 Exit 0 ok (including "nothing to check"), 1 drifted, 2 could not run.
 """
@@ -233,8 +233,7 @@ def slug_map_only() -> int:
     Split out because it must run everywhere. Both inputs -- the slug map in
     packages/core/src/spec-registry.json and data/equip-eligibility.json -- are
     committed, so skipping this when vendor/ is absent left a broken map passing
-    verify on every fresh clone and every CI run, which is where verify runs
-    unattended. Only the fork-diff half genuinely needs the clone.
+    on every fresh clone, which has no vendor/. Only the fork-diff half genuinely needs the clone.
     """
     if not COMMITTED.is_file():
         print(

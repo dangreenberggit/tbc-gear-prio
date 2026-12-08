@@ -23,7 +23,7 @@ counted as passing.
 Re-derived here rather than asserted, so drift in ui.proto, in db.json, or in
 the display table fails loudly instead of silently mislabeling a source.
 
-Run via `pnpm verify` (`pnpm rep-tables:check`). Exits 2 when
+Run via `pnpm verify:pipeline` (`pnpm rep-tables:check`). Exits 2 when
 `vendor/wowsims/db.json` is missing.
 """
 

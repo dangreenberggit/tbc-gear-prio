@@ -21,7 +21,7 @@ uses, since vendor/ is gitignored and most checkouts (including CI, unless a
 job explicitly clones the fork) will not have it. A missing fork means this
 check cannot regenerate the comparison, not that the committed file is wrong.
 
-Run via `pnpm verify` (`pnpm sim-implemented-effects:check`).
+Run via `pnpm verify:pipeline` (`pnpm sim-implemented-effects:check`).
 
 Exit 0 ok (including "nothing to check"), 1 stale, 2 could not parse.
 """

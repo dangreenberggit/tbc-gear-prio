@@ -437,7 +437,8 @@ def build_env_problems() -> list[str]:
             return types.SimpleNamespace(returncode=0, stdout="-mod=mod\n")
         return types.SimpleNamespace(returncode=0)
 
-    stub = types.SimpleNamespace(run=fake_run, PIPE=subprocess.PIPE)
+    stub = types.SimpleNamespace(run=fake_run, PIPE=subprocess.PIPE,
+                                 DEVNULL=subprocess.DEVNULL)
     real = go_env.subprocess
     go_env.subprocess = stub
     try:
@@ -445,14 +446,254 @@ def build_env_problems() -> list[str]:
             got = quietly(g.build)
     finally:
         go_env.subprocess = real
-    makes = [env for args, env in calls if args[0] == "make"]
-    if got is not None or len(makes) != 1:
-        return [f"build() gave {got!r} with make calls {calls!r}"]
-    flags = (makes[0] or {}).get("GOFLAGS")
-    if flags != "-mod=mod -buildvcs=false":
-        return [f"build() ran make with GOFLAGS {flags!r}, "
-                "want '-mod=mod -buildvcs=false'"]
-    return []
+    makes = [(args, env) for args, env in calls
+             if args[0] == "make" and "-q" not in args]
+    # Arguments only: the environment holds the caller's secrets.
+    if got is not None or len(makes) != 2:
+        return [f"build() gave {got!r} with make calls "
+                f"{[args for args, _ in makes]!r}"]
+    problems = []
+    for args, env in makes:
+        flags = (env or {}).get("GOFLAGS")
+        if flags != "-mod=mod -buildvcs=false":
+            problems.append(f"build() ran {' '.join(args[3:])} with GOFLAGS "
+                            f"{flags!r}, want '-mod=mod -buildvcs=false'")
+    return problems
+
+
+BUNDLE_STEPS = [
+    ["node", "node_modules/typescript/bin/tsc", "--noEmit"],
+    ["node", "--import", "tsx", "vite.build-workers.mts"],
+    ["npx", "vite", "build"],
+]
+
+# The bundle's generated inputs: make would regenerate them after the bundle
+# was built and so build it again, through `npx tsx`.
+GEN = "make proto go-to-ts"
+# Whether make would rebuild the bundle: asked of the stamp its bundle rule
+# touches.
+QUERY = "make -q dist/tbc/bundle/.dirstamp"
+
+# (name, `make -q` rc for the bundle stamp, the command that fails or None)
+#  -> (commands run in order, stamp touched, build's result)
+BUNDLE_CASES = [
+    ("bundle out of date", 1, None,
+     [GEN, QUERY, *(" ".join(s) for s in BUNDLE_STEPS), "make"], True, None),
+    ("bundle up to date", 0, None, [GEN, QUERY, "make"], False, None),
+    ("vite build fails", 1, "npx vite build",
+     [GEN, QUERY, *(" ".join(s) for s in BUNDLE_STEPS)], False,
+     "raised SystemExit: 2"),
+    ("generating the inputs fails", 1, GEN, [GEN], False,
+     "raised SystemExit: 2"),
+]
+
+
+def bundle_build_problems() -> tuple[list[str], int]:
+    """build() builds the user bundle itself, without the fixture flag, when
+    make would rebuild it: make's own bundle rule runs `npx tsx`, which the
+    sandbox refuses (ticket 860). Returns (problems, cases run)."""
+    problems: list[str] = []
+    for name, q_rc, failing, want_cmds, want_touch, want_got in BUNDLE_CASES:
+        cmds: list[str] = []
+        leaks: list[str] = []
+
+        def fake_run(args: list[str], q_rc: int = q_rc,
+                     failing: str | None = failing, **kw: object):
+            if args[:2] == ["go", "env"]:
+                return types.SimpleNamespace(returncode=0, stdout="\n")
+            line = " ".join(args)
+            if args[0] == "make":
+                targets = [a for a in args[1:] if a not in ("-C", str(g.FORK_ROOT))]
+                line = ("make" if targets == ["wowsimtbc"]
+                        else " ".join(["make", *targets]))
+            elif kw.get("cwd") != str(g.FORK_ROOT):
+                problems.append(f"build {name}: {line} ran in {kw.get('cwd')!r}")
+            if args[0] != "make" and not g.DIST.is_dir():
+                problems.append(f"build {name}: {line} ran with no dist/tbc")
+            env = kw.get("env") or {}
+            if args[0] != "make" and "VITE_TBC_TAB_FIXTURES" in env:
+                leaks.append(line)
+            cmds.append(line)
+            rc = q_rc if line == QUERY else int(line == failing)
+            return types.SimpleNamespace(returncode=rc)
+
+        stub = types.SimpleNamespace(run=fake_run, PIPE=subprocess.PIPE,
+                                     DEVNULL=subprocess.DEVNULL)
+        real = go_env.subprocess
+        go_env.subprocess = stub
+        try:
+            with tempfile.TemporaryDirectory() as tmp, patched(
+                    subprocess=stub, DIST=Path(tmp) / "dist/tbc",
+                    BUNDLE_STAMP=Path(tmp) / "dist/tbc/bundle/.dirstamp"):
+                old_flag = g.os.environ.get("VITE_TBC_TAB_FIXTURES")
+                g.os.environ["VITE_TBC_TAB_FIXTURES"] = "1"
+                try:
+                    got = quietly(g.build)
+                finally:
+                    if old_flag is None:
+                        g.os.environ.pop("VITE_TBC_TAB_FIXTURES", None)
+                    else:
+                        g.os.environ["VITE_TBC_TAB_FIXTURES"] = old_flag
+                touched = g.BUNDLE_STAMP.is_file()
+        finally:
+            go_env.subprocess = real
+        seen = (cmds, touched, got)
+        if seen != (want_cmds, want_touch, want_got):
+            problems.append(f"build {name}: (commands, stamp touched, result) "
+                            f"{seen}, want {(want_cmds, want_touch, want_got)}")
+        if leaks:
+            problems.append(f"build {name}: the fixture flag reached {leaks}")
+    return problems, len(BUNDLE_CASES)
+
+
+HEAD = "a" * 40
+
+# What main records about one gate run before the specs run.
+FACTS = {"forkCommit": HEAD, "forkClean": True, "built": True, "serveArgs": []}
+
+
+def gate_run(**changes: object) -> dict:
+    """The provenance check_spec stamps on a passing cap-40 run."""
+    return {**FACTS, "bytesRc": 0, "phase": g.DESKTOP_PHASE,
+            "candidates": CAP, **changes}
+
+
+# (name, the last run's provenance, fork HEAD now, fork clean now, phase,
+#  candidates) -> may --accept-last write?
+ACCEPT_CASES = [
+    ("a clean built run at HEAD", gate_run(), HEAD, True, g.DESKTOP_PHASE, CAP, True),
+    ("no provenance", None, HEAD, True, g.DESKTOP_PHASE, CAP, False),
+    ("run at another commit", gate_run(forkCommit="b" * 40), HEAD, True,
+     g.DESKTOP_PHASE, CAP, False),
+    ("fork HEAD unknown", gate_run(forkCommit="unknown"), "unknown", True,
+     g.DESKTOP_PHASE, CAP, False),
+    ("tree dirty during the run", gate_run(forkClean=False), HEAD, True,
+     g.DESKTOP_PHASE, CAP, False),
+    ("tree dirty now", gate_run(), HEAD, False, g.DESKTOP_PHASE, CAP, False),
+    ("--no-build run", gate_run(built=False), HEAD, True, g.DESKTOP_PHASE, CAP, False),
+    ("--serve-args run", gate_run(serveArgs=["--wasm=true"]), HEAD, True,
+     g.DESKTOP_PHASE, CAP, False),
+    ("byte mismatch", gate_run(bytesRc=1), HEAD, True, g.DESKTOP_PHASE, CAP, False),
+    ("another phase", gate_run(), HEAD, True, g.DESKTOP_PHASE + 1, CAP, False),
+    ("another cap", gate_run(), HEAD, True, g.DESKTOP_PHASE, 20, False),
+    ("uncapped", gate_run(candidates=0), HEAD, True, g.DESKTOP_PHASE, 0, False),
+]
+
+
+def accept_last_problems() -> tuple[list[str], int]:
+    """--accept-last on a run check_spec recorded: it writes a golden only
+    from a run that passed (a)-(f) at the clean fork HEAD. Returns (problems,
+    cases run)."""
+    problems: list[str] = []
+    spec, phase = "ret", g.DESKTOP_PHASE
+    writes: list[tuple] = []
+
+    def fake_write(*a: object) -> None:
+        writes.append(a)
+
+    good = {**passing_readback(spec), "rows": [], "aboveCutoffItems": [],
+            "baselineDps": 1.0}
+    broken = {**good, "panicHit": True}
+    cases = [
+        # (name, readback the harness gives or None for no last run, facts,
+        #  HEAD at accept time, want rc, want golden writes)
+        ("recorded passing run", good, FACTS, HEAD, 0, 1),
+        ("no last run", None, FACTS, HEAD, 2, 0),
+        ("(a)-(f) fail", broken, FACTS, HEAD, 1, 0),
+        ("fork moved since the run", good, FACTS, "b" * 40, 1, 0),
+        ("run recorded no provenance", good, None, HEAD, 1, 0),
+    ]
+    for name, rb, facts, head, want, want_writes in cases:
+        writes.clear()
+        with tempfile.TemporaryDirectory() as tmp, patched(
+                SCRATCH=Path(tmp) / "desktop-gate", write_golden=fake_write,
+                check_golden=lambda *_a: 0, fork_head=lambda: head,
+                fork_clean=lambda: True):
+            if rb is not None and facts is None:
+                # A readback saved before runs carried provenance.
+                g.SCRATCH.mkdir(parents=True)
+                g.last_run_path(spec).write_text(json.dumps(rb), encoding="utf-8")
+            elif rb is not None:
+                quietly(g.check_spec, spec, phase, CAP, 0, False,
+                        lambda *_a, rb=rb: rb, facts)
+            got = quietly(g.accept_last, spec, phase, CAP)
+        if (got, len(writes)) != (want, want_writes):
+            problems.append(f"accept_last {name}: (rc, golden writes) "
+                            f"{(got, len(writes))}, want {(want, want_writes)}")
+        elif want_writes and writes[0][0].get("gateRun") is None:
+            problems.append(f"accept_last {name}: wrote from a readback "
+                            "without the recorded provenance")
+    return problems, len(cases)
+
+
+def args_for(*argv: str):
+    return g.parser().parse_args(list(argv))
+
+
+# (name, argv, rc, facts, fork HEAD when the run ends) -> write the desktop lock?
+LOCK_CASES = [
+    ("default green run", [], 0, FACTS, HEAD, True),
+    ("red run", [], 1, FACTS, HEAD, False),
+    ("could not run", [], 2, FACTS, HEAD, False),
+    ("--spec", ["--spec", "ret"], 0, FACTS, HEAD, False),
+    ("--full", ["--full"], 0, FACTS, HEAD, False),
+    ("--update-golden", ["--update-golden"], 0, FACTS, HEAD, False),
+    ("--no-build", ["--no-build"], 0, {**FACTS, "built": False}, HEAD, False),
+    ("--serve-args", ["--serve-args=--wasm=true"], 0,
+     {**FACTS, "serveArgs": ["--wasm=true"]}, HEAD, False),
+    ("--candidates 20", ["--candidates", "20"], 0, FACTS, HEAD, False),
+    ("--phase 5", ["--phase", "5"], 0, FACTS, HEAD, False),
+    ("dirty fork", [], 0, {**FACTS, "forkClean": False}, HEAD, False),
+    ("fork moved during the run", [], 0, FACTS, "b" * 40, False),
+    ("fork HEAD unknown", [], 0, {**FACTS, "forkCommit": "unknown"}, "unknown", False),
+]
+
+
+def desktop_lock_problems() -> tuple[list[str], int]:
+    """The lock a green default run writes: its fields, and a goldens digest
+    that moves with any golden's bytes. Returns (problems, cases run)."""
+    problems: list[str] = []
+    specs = g.gated_specs(g.DESKTOP_PHASE)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        copies = {}
+        for spec in specs:
+            copy = root / f"golden-{spec}.json"
+            copy.write_bytes(g.golden_path(spec, g.DESKTOP_PHASE, CAP).read_bytes())
+            copies[spec] = copy
+        lock = root / "data/wowsims-fork-desktop.lock.json"
+        with patched(golden_path=lambda s, *_a: copies[s], DESKTOP_LOCK=lock):
+            before = g.goldens_digest(specs, g.DESKTOP_PHASE, CAP)
+            last = copies[specs[-1]]
+            original = last.read_bytes()
+            last.write_bytes(original + b" ")
+            moved = g.goldens_digest(specs, g.DESKTOP_PHASE, CAP)
+            last.write_bytes(original)
+            again = g.goldens_digest(specs, g.DESKTOP_PHASE, CAP)
+            quietly(g.write_desktop_lock, specs, HEAD)
+        if moved == before or again != before:
+            problems.append("goldens_digest does not follow the goldens' bytes")
+        try:
+            doc = json.loads(lock.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            return problems + [f"write_desktop_lock wrote no lock: {exc}"], 2
+        want = {"forkCommit": HEAD, "goldensDigest": before, "specs": specs}
+        got = {k: doc.get(k) for k in want}
+        if got != want or not isinstance(doc.get("cpuCount"), int) \
+                or not doc.get("passedAt"):
+            problems.append(f"desktop lock {doc!r}, want {want!r} with "
+                            "cpuCount and passedAt")
+    return problems, 2
+
+
+# (name, lock on disk or None, goldens digest now) -> words the line holds
+LAST_PASS_CASES = [
+    ("no lock", None, "d1", "no record"),
+    ("same goldens", {"forkCommit": HEAD, "passedAt": "t", "goldensDigest": "d1"},
+     "d1", f"{HEAD} at t with these goldens"),
+    ("other goldens", {"forkCommit": HEAD, "passedAt": "t", "goldensDigest": "d0"},
+     "d1", "other goldens"),
+]
 
 
 def main() -> int:
@@ -478,12 +719,31 @@ def main() -> int:
     problems += spec_problems
     harness_run_problems, harness_run_cases = run_harness_problems()
     problems += harness_run_problems
+    problems += [
+        f"accept_refusal {name} gave {got!r}, want a refusal: {not want}"
+        for name, run, head, clean, phase, cand, want in ACCEPT_CASES
+        if ((got := g.accept_refusal(run, head, clean, phase, cand)) is None) != want
+    ] + [
+        f"lock_due {name} gave {got}, want {want}"
+        for name, argv, rc, facts, head, want in LOCK_CASES
+        if (got := g.lock_due(args_for(*argv), rc, facts, head)) != want
+    ] + [
+        f"last_pass_line {name} gave {got!r}, want it to hold {want!r}"
+        for name, lock, digest, want in LAST_PASS_CASES
+        if want not in (got := g.last_pass_line(lock, digest))
+    ]
+    extra = 0
+    for check in (accept_last_problems, desktop_lock_problems, bundle_build_problems):
+        found, cases = check()
+        problems += found
+        extra += cases
     for p in problems:
         print(f"  FAIL: {p}", file=sys.stderr)
     if problems:
         return 1
     count = (len(GOFLAGS_CASES) + len(CASES) + len(GOLDEN_CASES)
-             + len(OVERALL_CASES) + len(FULL_CASES) + spec_cases + harness_run_cases + 2)
+             + len(OVERALL_CASES) + len(FULL_CASES) + spec_cases + harness_run_cases + 2
+             + len(ACCEPT_CASES) + len(LOCK_CASES) + len(LAST_PASS_CASES) + extra)
     print(f"check_desktop_tab_verdict.py ok ({count} verdict cases, "
           f"{len(g.gated_specs(g.DESKTOP_PHASE))} gated specs)")
     return 0

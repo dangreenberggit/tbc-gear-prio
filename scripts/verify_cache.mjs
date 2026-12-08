@@ -43,6 +43,24 @@
  *   verify runs neither.
  * - This repo's commits, branches and staged content: no verify step reads
  *   them. format:check reads which paths are tracked, which is in the key.
+ * - The value of `pushed` in data/wowsims-fork.lock.json. No code reads it
+ *   (docs/agents/upstream-catch-up.md), and landing flips it on dev after
+ *   the fork push; with it in the key, that commit's push ran verify again.
+ * - In the main repo, untracked or ignored: devices and empty files at the
+ *   paths in check_merge_ready.py's SANDBOX_STUBS, which the agent sandbox
+ *   leaves; the root .env and .env.* files; and .devflow/. No verify step
+ *   reads them.
+ *   Vitest copies VITE_* names from the root .env files into process.env,
+ *   and the one the fork reads, VITE_TBC_TAB_FIXTURES, cannot change a test:
+ *   it is ORed with DEV, which is true under vitest (fork
+ *   ui/features/upgrades/utils/dev_flags.ts).
+ *
+ * Files at inertPath() paths have a part of their own. When it is the only
+ * part that moved since a pass, verify runs just INERT_READERS and stamps the
+ * new inputs.
+ *
+ * On a full run, the FORK_STEPS keep a stamp each, keyed by only what they
+ * read (checkForkStep).
  */
 
 import { execFile, execFileSync } from "node:child_process";
@@ -67,13 +85,14 @@ import { OPT_OUT } from "./verify_fork_guard.mjs";
 const execFileAsync = promisify(execFile);
 
 /** Bump to drop every stamp, e.g. after the key gains a part. */
-export const SCHEMA = 1;
+export const SCHEMA = 2;
 export const FORCE_VAR = "TBC_VERIFY_FRESH";
 
 /** Every part of the key, in key order. */
 export const PART_NAMES = [
   "schema",
   "main-tree",
+  "inert",
   "main-ignored",
   "build-outputs",
   "vendor",
@@ -88,7 +107,7 @@ export const PART_NAMES = [
 ];
 
 /**
- * Parts verify itself rewrites: the typecheck step's `tsc --build` emits
+ * Parts a full run rewrites: the typecheck step's `tsc --build` emits
  * dist/ and dist-server/ before any later step reads them. A change to these
  * during a run does not block the stamp; the stamp is keyed on what the run
  * left behind.
@@ -183,8 +202,83 @@ function assertRepoTop(dir, env) {
   }
 }
 
+/**
+ * check_merge_ready.py's SANDBOX_STUBS, read from that file so the list has
+ * one home. A third file would break the gate, which runs dev's copy of
+ * check_merge_ready.py on its own (scripts/gate_copy.py).
+ */
+export function sandboxStubs(
+  source = readFileSync(
+    new URL("./check_merge_ready.py", import.meta.url),
+    "utf8"
+  )
+) {
+  const block =
+    /^SANDBOX_STUBS = frozenset\(\n\s*\{\n([\s\S]*?)\n\s*\}\n\)/m.exec(source);
+  if (!block) {
+    throw new Error("check_merge_ready.py has no SANDBOX_STUBS block");
+  }
+  return new Set(
+    block[1].split("\n").map((line) => {
+      const m = /^\s*"([^"]+)",$/.exec(line);
+      if (!m) throw new Error(`SANDBOX_STUBS line not understood: ${line}`);
+      return m[1];
+    })
+  );
+}
+
+const SANDBOX_STUBS = sandboxStubs();
+
+/** Whether the main repo's untracked or ignored `rel` stays out of the key. */
+export function outsideKey(root, rel) {
+  const segs = rel.split("/");
+  if (segs[0] === ".devflow") return true;
+  if (segs.length === 1 && /^\.env(\.|$)/.test(rel)) return true;
+  const st = lstatSync(join(root, rel), { throwIfNoEntry: false });
+  if (!st) return false;
+  if (st.isCharacterDevice() || st.isBlockDevice()) return true;
+  return SANDBOX_STUBS.has(rel) && st.isFile() && st.size === 0;
+}
+
+/** The verify steps that read inertPath() files. */
+export const INERT_READERS = ["format:check", "desktop-gate:unit:check"];
+
+const INERT_FILES = new Set([
+  "README.md",
+  "PLAN.md",
+  "PLAN-REVIEW.md",
+  "CONTEXT.md",
+  "data/wowsims-fork-layout.lock.json",
+  "data/wowsims-fork-desktop.lock.json",
+]);
+const DESKTOP_GOLDEN = /^data\/desktop-gate\/golden-[^/]+\.json$/;
+/** docs/ folders whose Markdown a gate reads. */
+const READ_DOCS = new Set(["agents", "fork-provenance", "reviews"]);
+
+/**
+ * Whether only INERT_READERS read the main repo's `rel`. Found by searching
+ * what each verify step opens (2026-12-08): eslint, vitest and prettier leave
+ * out .scratch/; engine-port-drift and fork-universes read
+ * docs/fork-provenance/; merge-ready reads docs/reviews/; pointers:check,
+ * which runs outside the cache, reads docs/agents/, AGENTS.md and CLAUDE.md.
+ * Only merge_to_dev.py and check_layout_gate.py read the layout lock, so
+ * committing a layout gate's advance does not rerun the chain. Only
+ * check_desktop_tab.py, which verify does not run, reads the desktop lock. The
+ * desktop goldens are read by check_desktop_tab.py and by
+ * desktop-gate:unit:check, so committing new goldens reruns only that step.
+ */
+export function inertPath(rel) {
+  const segs = rel.split("/");
+  if (segs[0] === ".scratch") return true;
+  if (INERT_FILES.has(rel) || DESKTOP_GOLDEN.test(rel)) return true;
+  return segs[0] === "docs" && rel.endsWith(".md") && !READ_DOCS.has(segs[1]);
+}
+
+const FORK_LOCK = "data/wowsims-fork.lock.json";
+const PUSHED_VALUE = /("pushed"\s*:\s*)(?:true|false)/;
+
 /** What is on disk at `abs`: kind and content, never trusting git's index. */
-function entryDigest(abs) {
+function entryDigest(abs, content = (bytes) => bytes) {
   let st;
   try {
     st = lstatSync(abs);
@@ -194,7 +288,7 @@ function entryDigest(abs) {
   }
   if (st.isSymbolicLink()) return `link:${readlinkSync(abs)}`;
   if (st.isFile()) {
-    return `${st.mode & 0o111 ? "x" : "f"}:${sha256(readFileSync(abs))}`;
+    return `${st.mode & 0o111 ? "x" : "f"}:${sha256(content(readFileSync(abs)))}`;
   }
   if (st.isDirectory()) return "dir";
   return "other";
@@ -205,10 +299,13 @@ function entryDigest(abs) {
  * ids: git's index can report a file clean whose line endings a write
  * changed, and the gates read the bytes (known-traps.md, scripted edits).
  */
-function treeLines(root, env) {
+function treeLines(root, env, leftOut = () => false) {
   const lines = [];
+  const forkLock = (bytes) =>
+    bytes.toString("utf8").replace(PUSHED_VALUE, "$1(left out)");
   for (const p of nulList(git(root, ["ls-files", "-z"], env))) {
-    lines.push(`T ${p}\0${entryDigest(join(root, p))}`);
+    const content = p === FORK_LOCK ? forkLock : undefined;
+    lines.push(`T ${p}\0${entryDigest(join(root, p), content)}`);
   }
   const others = ["ls-files", "-z", "--others", "--exclude-standard"];
   for (const p of nulList(git(root, others, env))) {
@@ -217,7 +314,7 @@ function treeLines(root, env) {
         `${p} is a nested git repository the key cannot see into`
       );
     }
-    lines.push(`U ${p}\0${entryDigest(join(root, p))}`);
+    if (!leftOut(p)) lines.push(`U ${p}\0${entryDigest(join(root, p))}`);
   }
   return lines;
 }
@@ -367,6 +464,36 @@ export async function toolVersions(env) {
   ].join("\n");
 }
 
+/** The fork's files on disk and its install record. */
+function forkContentText(forkRoot, env) {
+  const forkIgnored = [];
+  const visitFork = (rel, digest) => forkIgnored.push(`${rel}\0${digest}`);
+  for (const p of ignoredPaths(forkRoot, env)) {
+    walk(forkRoot, p, visitFork, forkIgnoredSkipped);
+  }
+  return {
+    "fork-tree": treeLines(forkRoot, env),
+    "fork-ignored": forkIgnored,
+    "fork-node-modules": sha256(
+      readFileSync(join(forkRoot, "node_modules", ".package-lock.json"))
+    ),
+  };
+}
+
+/** Git settings, tool versions and keyed variables. */
+async function sharedText(root, env, tools) {
+  return {
+    "git-config": [
+      "main",
+      ...gitConfigLines(root, env),
+      "fork",
+      ...gitConfigLines(join(root, "vendor", "tbc-new-fork"), env),
+    ],
+    tools: await tools(env),
+    env: keyedEnvNames(env).map((name) => `${name}=${env[name]}`),
+  };
+}
+
 /**
  * @param {{
  *   root: string,
@@ -383,13 +510,17 @@ export async function computeKeyParts({ root, env, tools = toolVersions }) {
   assertRepoTop(forkRoot, env);
 
   text.schema = String(SCHEMA);
-  text["main-tree"] = treeLines(root, env);
+  const leftOut = (rel) => outsideKey(root, rel);
+  const tree = treeLines(root, env, leftOut);
+  const linePath = (line) => line.slice(2, line.indexOf("\0"));
+  text["main-tree"] = tree.filter((line) => !inertPath(linePath(line)));
+  text.inert = tree.filter((line) => inertPath(linePath(line)));
   // Classified per file: git reports a folder that holds only ignored files
   // as one entry, so a dist/ can sit inside an entry that is not one.
   const ignored = { "main-ignored": [], "build-outputs": [] };
   const visitMain = (rel, digest) =>
     ignored[mainIgnoredClass(rel)].push(`${rel}\0${digest}`);
-  const skipMain = (rel) => mainIgnoredClass(rel) === "skip";
+  const skipMain = (rel) => mainIgnoredClass(rel) === "skip" || leftOut(rel);
   for (const p of ignoredPaths(root, env)) walk(root, p, visitMain, skipMain);
   text["main-ignored"] = ignored["main-ignored"];
   text["build-outputs"] = ignored["build-outputs"];
@@ -399,25 +530,8 @@ export async function computeKeyParts({ root, env, tools = toolVersions }) {
   text["fork-head"] = git(forkRoot, ["rev-parse", "HEAD"], env)
     .toString("utf8")
     .trim();
-  text["fork-tree"] = treeLines(forkRoot, env);
-  const forkIgnored = [];
-  const visitFork = (rel, digest) => forkIgnored.push(`${rel}\0${digest}`);
-  for (const p of ignoredPaths(forkRoot, env)) {
-    walk(forkRoot, p, visitFork, forkIgnoredSkipped);
-  }
-  text["fork-ignored"] = forkIgnored;
-  text["fork-node-modules"] = sha256(
-    readFileSync(join(forkRoot, "node_modules", ".package-lock.json"))
-  );
-
-  text["git-config"] = [
-    "main",
-    ...gitConfigLines(root, env),
-    "fork",
-    ...gitConfigLines(forkRoot, env),
-  ];
-  text.tools = await tools(env);
-  text.env = keyedEnvNames(env).map((name) => `${name}=${env[name]}`);
+  Object.assign(text, forkContentText(forkRoot, env));
+  Object.assign(text, await sharedText(root, env, tools));
 
   const parts = {};
   for (const name of PART_NAMES) {
@@ -433,6 +547,30 @@ export function keyOf(parts) {
 }
 
 const changedParts = (a, b) => PART_NAMES.filter((name) => a[name] !== b[name]);
+
+/** The newest stamp whose inputs differ from `parts` in the inert part only. */
+function inertBase(dir, parts) {
+  let names;
+  try {
+    names = readdirSync(dir).filter((n) => n.endsWith(".json"));
+  } catch {
+    return null;
+  }
+  let newest = null;
+  for (const name of names) {
+    let stamp;
+    try {
+      stamp = JSON.parse(readFileSync(join(dir, name), "utf8"));
+    } catch {
+      continue;
+    }
+    if (stamp.schema !== SCHEMA || !stamp.parts) continue;
+    const moved = changedParts(stamp.parts, parts);
+    if (moved.length !== 1 || moved[0] !== "inert") continue;
+    if (!newest || stamp.writtenAt > newest.writtenAt) newest = stamp;
+  }
+  return newest;
+}
 
 /**
  * @returns {{read: boolean, write: boolean, reason: string | null}}
@@ -534,6 +672,7 @@ function writeStamp(dir, key, stamp) {
  *   root: string,
  *   env: Record<string, string | undefined>,
  *   runFull: () => Promise<{code: number, ran: number, skipped: number}>,
+ *   runInert: () => Promise<{code: number}>,
  *   cacheDir?: string,
  *   tools?: (env: Record<string, string | undefined>) => Promise<string>,
  *   log?: (line: string) => void,
@@ -544,6 +683,7 @@ export async function verifyWithCache({
   root,
   env,
   runFull,
+  runInert,
   cacheDir = defaultCacheDir(env),
   tools = toolVersions,
   log = console.log,
@@ -573,13 +713,31 @@ export async function verifyWithCache({
     return (await runFull()).code;
   }
 
+  const context = { root, env, tools, cacheDir, log };
   if (policy.read) {
     const found = readStamp(cacheDir, keyOf(before));
     if (found.state === "hit") {
       const s = found.stamp;
+      const how = s.fullPassAt
+        ? `passed ${INERT_READERS.join(", ")} at ${s.writtenAt} in ${s.root}, and the rest in full at ${s.fullPassAt}`
+        : `passed in full at ${s.writtenAt} in ${s.root}`;
       log(
-        `verify: cached -- these inputs passed in full at ${s.writtenAt} in ${s.root} (${s.ran} ran, 0 skipped). ${FORCE_VAR}=1 runs it again.`
+        `verify: cached -- these inputs ${how} (${s.ran} ran, 0 skipped). ${FORCE_VAR}=1 runs it again.`
       );
+      return 0;
+    }
+    const base = found.state === "none" ? inertBase(cacheDir, before) : null;
+    if (base) {
+      log(
+        `verify: only files no other step reads changed since the pass at ${base.writtenAt} in ${base.root}; running ${INERT_READERS.join(", ")} only.`
+      );
+      const result = await runInert();
+      if (result.code !== 0) return result.code;
+      await stampIfUnmoved(context, before, {
+        ran: base.ran,
+        fullPassAt: base.fullPassAt ?? base.writtenAt,
+        runOutputs: new Set(),
+      });
       return 0;
     }
     if (found.state === "corrupt") {
@@ -605,7 +763,22 @@ export async function verifyWithCache({
     log("verify: no pass stamp -- the run reported skips.");
     return result.code;
   }
+  await stampIfUnmoved(context, before, {
+    ran: result.ran,
+    runOutputs: RUN_OUTPUT_PARTS,
+  });
+  return 0;
+}
 
+/**
+ * Leaves a stamp for the inputs a green run left behind, unless one moved
+ * while it ran. `runOutputs` names the parts the run itself rewrites.
+ */
+async function stampIfUnmoved(
+  { root, env, tools, cacheDir, log },
+  before,
+  { ran, fullPassAt, runOutputs }
+) {
   let after;
   try {
     after = await computeKeyParts({ root, env, tools });
@@ -613,16 +786,16 @@ export async function verifyWithCache({
     log(
       `verify: no pass stamp -- could not compute the inputs key after the run (${err.message}).`
     );
-    return result.code;
+    return;
   }
   const moved = changedParts(before, after).filter(
-    (name) => !RUN_OUTPUT_PARTS.has(name)
+    (name) => !runOutputs.has(name)
   );
   if (moved.length > 0) {
     log(
       `verify: no pass stamp -- ${moved.join(", ")} changed while verify ran.`
     );
-    return result.code;
+    return;
   }
   const key = keyOf(after);
   try {
@@ -631,14 +804,153 @@ export async function verifyWithCache({
       key,
       writtenAt: new Date().toISOString(),
       root,
-      ran: result.ran,
+      ran,
+      ...(fullPassAt ? { fullPassAt } : {}),
       parts: after,
       envNames: keyedEnvNames(env),
     });
   } catch (err) {
     log(`verify: no pass stamp -- it could not be written (${err.message}).`);
-    return result.code;
+    return;
   }
   log(`verify: pass stamp written to ${stampPath(cacheDir, key)}`);
-  return result.code;
+}
+
+/**
+ * Verify steps that keep a stamp of their own, keyed by the fork's content
+ * and not its commit, so a main-repo change, or a re-pin to a commit whose
+ * files already passed, skips them. The key also holds the step's command in
+ * package.json. `lockFields` are the fork lock's fields the step reads;
+ * `headTree` marks a step that reads HEAD's tree through git.
+ */
+const FORK_STEP_INPUTS = {
+  "fork-lint:check": {
+    scripts: ["check_fork_lint.py", "_fork_gate.py"],
+    lockFields: ["branchedFrom"],
+    headTree: true,
+  },
+  "fork-tests:check": {
+    scripts: ["check_fork_tests.py", "_fork_gate.py"],
+    lockFields: [],
+    headTree: false,
+  },
+};
+export const FORK_STEPS = Object.keys(FORK_STEP_INPUTS);
+
+const stepStampPath = (dir, key) => join(dir, "steps", `${key}.json`);
+
+/** The fork lock, or null when it will not parse. */
+function readForkLock(root) {
+  try {
+    return JSON.parse(readFileSync(join(root, FORK_LOCK), "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+async function forkStepKey({ root, env, step, tools }) {
+  const inputs = FORK_STEP_INPUTS[step];
+  const forkRoot = join(root, "vendor", "tbc-new-fork");
+  assertRepoTop(root, env);
+  assertRepoTop(forkRoot, env);
+  const lock = readForkLock(root) ?? {};
+  const text = {
+    schema: String(SCHEMA),
+    step,
+    command: String(
+      JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts[step]
+    ),
+    ...forkContentText(forkRoot, env),
+    ...(await sharedText(root, env, tools)),
+    scripts: inputs.scripts.map(
+      (name) => `${name}\0${entryDigest(join(root, "scripts", name))}`
+    ),
+    lock: inputs.lockFields.map((f) => `${f}=${JSON.stringify(lock[f])}`),
+    headTree: inputs.headTree
+      ? git(forkRoot, ["rev-parse", "HEAD^{tree}"], env).toString("utf8").trim()
+      : "",
+  };
+  return sha256(
+    Object.entries(text)
+      .map(([name, v]) => `${name}\0${Array.isArray(v) ? v.join("\n") : v}\0`)
+      .join("")
+  );
+}
+
+/** Whether the fork's HEAD is the lock's commit, as the steps require. */
+function forkPinned(root, env) {
+  const pin = readForkLock(root)?.commit;
+  if (typeof pin !== "string" || !pin) return false;
+  const head = git(
+    join(root, "vendor", "tbc-new-fork"),
+    ["rev-parse", "HEAD"],
+    env
+  )
+    .toString("utf8")
+    .trim();
+  return head === pin;
+}
+
+/**
+ * Looks for a stamp left by a green run of `step` on these fork inputs.
+ * `hit` is that stamp; `key` is what recordForkStep needs after a green run,
+ * null when no stamp may be written. Any failure means no hit and no stamp:
+ * the step runs and reports the problem itself.
+ *
+ * @returns {Promise<{hit: {writtenAt: string, root: string} | null, key: string | null}>}
+ */
+export async function checkForkStep({
+  root,
+  env,
+  step,
+  cacheDir = defaultCacheDir(env),
+  tools = toolVersions,
+}) {
+  try {
+    const policy = cachePolicy(env);
+    if (!policy.write || !forkPinned(root, env))
+      return { hit: null, key: null };
+    const key = await forkStepKey({ root, env, step, tools });
+    if (!policy.read) return { hit: null, key };
+    try {
+      const stamp = JSON.parse(
+        readFileSync(stepStampPath(cacheDir, key), "utf8")
+      );
+      if (stamp.key === key) return { hit: stamp, key };
+    } catch {
+      // No stamp, or one that will not parse: the step runs.
+    }
+    return { hit: null, key };
+  } catch {
+    return { hit: null, key: null };
+  }
+}
+
+/**
+ * Leaves `step`'s stamp after a green run, unless its inputs moved from
+ * `key` while it ran. A stamp that cannot be written is only a lost saving.
+ */
+export async function recordForkStep({
+  root,
+  env,
+  step,
+  key,
+  cacheDir = defaultCacheDir(env),
+  tools = toolVersions,
+}) {
+  if (!key) return;
+  try {
+    if (!forkPinned(root, env)) return;
+    if ((await forkStepKey({ root, env, step, tools })) !== key) return;
+    mkdirSync(join(cacheDir, "steps"), { recursive: true });
+    const path = stepStampPath(cacheDir, key);
+    const tmp = `${path}.${process.pid}.tmp`;
+    writeFileSync(
+      tmp,
+      `${JSON.stringify({ schema: SCHEMA, key, step, writtenAt: new Date().toISOString(), root }, null, 2)}\n`
+    );
+    renameSync(tmp, path);
+  } catch {
+    // The step passed; only the saving is lost.
+  }
 }
