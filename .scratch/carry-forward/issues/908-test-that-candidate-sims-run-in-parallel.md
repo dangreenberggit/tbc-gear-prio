@@ -13,9 +13,15 @@ phases run their sims at the runner's concurrency: replication, the set
 screen, the set-bonus values and the partner choice. Two places that also
 run sims in parallel have no such test:
 
-- the candidate-sim loop, `ui/features/upgrades/model/engine/rank-candidates.ts:117`,
-  the phase with the most sims;
-- `simEachOnce`, `ui/features/upgrades/model/engine/sim-calls.ts:82`.
+- the candidate-sim loop, the phase with the most sims: `dispatchUntilStop`,
+  `ui/features/upgrades/model/engine/rank-candidates.ts:108-121`, whose one
+  `promisePool` is at `:110`;
+- `simEachOnce`, `ui/features/upgrades/model/engine/sim-calls.ts:62`, whose
+  `promisePool` is at `:69`.
+
+Line numbers are at fork `1106ffd09` (branch `feat/pr-loc-cuts`). Cut ER S9
+(fork `4f4db98bc`) merged the candidate loop's two branches into the one
+`promisePool`, so the new test needs only that one path.
 
 The test reviewer forced each one to run one sim at a time, and
 `npx vitest run ui/features/upgrades` still passed all tests, rc=0

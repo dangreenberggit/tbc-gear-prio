@@ -170,22 +170,23 @@ class GatedRun:
 #
 # expected_eligible and pool_cap. Since ticket 505 the tab builds each pool at
 # run time from the wowsims db (<fork>/ui/features/upgrades/model/
-# pool_source.ts, ADR-0038). Its size is pinned per heroic five-man policy in
-# the fork's model/pool_source.cells.fixture.json (an exclude and an include
-# size per cell), which pool_source.test.ts checks against db.json; the
-# fixture's _comment names the script that measured it. The policy is
-# include-unticked: the pool holds the include items, but the Sources dialog's
-# "Heroic dungeon" entry starts unticked, and the eligible count beside Run
-# applies that exclusion (hooks/useUpgradesSettings.ts
-# effectiveExcludedSources), which leaves the exclude pool. pool_cap is the
+# pool_source.ts, ADR-0038). The fork's model/pool_source.cells.fixture.json
+# pins two sizes per cell, which pool_source.test.ts checks against db.json:
+# include, the whole pool, and exclude, the pool less the items that drop only
+# in heroic five-man dungeons. docs/fork-provenance/data.md names the script
+# that measured them. The pool holds the include items, but the Sources
+# dialog's "Heroic dungeon" entry starts unticked (model/settings_pool.ts
+# DEFAULT_OFF_SOURCE_KEYS), and the eligible count beside Run applies that
+# exclusion (hooks/useUpgradesSettings.ts effectiveExcludedSources), which
+# leaves the exclude pool. pool_cap is the
 # include size, the upper bound with every source ticked. The count then
 # applies the worn-gear hand rule the fixture does not (hand_rule_off_hand_only
 # and hand_rule_one_handers): while the main hand is a two-hander it leaves out
 # the off-hand-only items and the one-handed weapons, as a run does
 # (model/settings_pool.ts eligibleCount, model/engine/rank-setup.ts). The rule came in with fork commits 213fc11db
 # (off-hand) and 5ec8def25 (one-handers). The off-hand and one-hander counts
-# come from listing each exclude pool (testing/db_pool.ts dbPoolFor(spec, 4,
-# "exclude"), whose size the fixture pins) and reading each weapon's handType
+# come from listing each exclude pool (model/pool_source.test.ts
+# excludePoolOf(spec, 4), whose size the fixture pins) and reading each weapon's handType
 # in db.json. No pool holds a Kael'thas legendary, which the count also leaves
 # out (engine/kael-temp.ts). pnpm verify checks pool_cap and expected_eligible
 # against the pinned fork's fixture (check_desktop_tab_verdict.py
@@ -212,7 +213,7 @@ class GatedRun:
 # fixture (sizes only) gives the worn-in-pool count, so it is pinned: each
 # value counts the start preset's distinct item ids
 # (model/pool_source.presets.fixture.json) that are in the eligible pool
-# (dbPoolFor(spec, 4, "exclude") less the hand rule), measured at fork
+# (pool_source.test.ts excludePoolOf(spec, 4) less the hand rule), measured at fork
 # 1410a775e by a vitest probe in the main checkout (gitignored:
 # .scratch/desktop-gate/worn-in-pool-probe/). The owner's uncapped runs of
 # 2026-11-07 at fork c9bb0acd3 agree for the two specs run: enh 1024 rows of

@@ -13,8 +13,10 @@ Inputs: the `<spec>-tokens.json` of every spec in
 `packages/core/src/spec-registry.json`, `data/two-hop/tank-healer-tokens.json`
 (the tank and healer sets, which the tab's pool offers too: ticket 688),
 `data/two-hop/sunmote-pairs.json`, and `vendor/wowsims/db.json`. The token
-rows are the union of those maps, sorted by piece id; two maps that disagree
-on a piece fail the run, because the tab has one row per piece. The Sunmote rows are the pairs
+rows are the union of those maps, one row per token with its pieces' ids,
+sorted by token id; two maps that disagree on a piece fail the run, because
+the tab gives each piece one token, and so do two pieces that give one token
+id different facts. The Sunmote rows are the pairs
 `assemble_universe.sunmote_upgrade_pairs` keeps, so the tab and the builder
 agree on which pairs are upgrades.
 
@@ -77,6 +79,25 @@ def token_rows(token_maps: dict[str, object]) -> list[dict]:
     return [row for _, (_, row) in sorted(by_piece.items())]
 
 
+def tokens_by_id(rows: list[dict]) -> list[dict]:
+    """`rows` grouped into one row per token, its `pieceIds` ascending.
+
+    Raises ValueError naming both pieces when two pieces give one token id
+    different name, zone or boss.
+    """
+    by_token: dict[int, dict] = {}
+    for row in rows:
+        facts = {field: row[field] for field in TOKEN_FIELDS if field != "pieceId"}
+        token = by_token.setdefault(row["tokenId"], {**facts, "pieceIds": []})
+        if {field: token[field] for field in facts} != facts:
+            raise ValueError(
+                f"token {row['tokenId']}: piece {token['pieceIds'][0]} gives "
+                f"{token}, piece {row['pieceId']} gives {facts}"
+            )
+        token["pieceIds"].append(row["pieceId"])
+    return [by_token[token_id] for token_id in sorted(by_token)]
+
+
 def build() -> str:
     specs = sorted(load(SPEC_REGISTRY)["specs"])
     token_maps = {name: load(TWO_HOP / f"{name}-tokens.json") for name in [*specs, TANK_HEALER]}
@@ -85,7 +106,7 @@ def build() -> str:
     doc = {
         "kind": "tier-exchange",
         "generatedBy": "Built from AtlasLoot's tier token and Sunmote upgrade tables, checked against wowsims' item database; do not edit by hand.",
-        "tokens": token_rows(token_maps),
+        "tokens": tokens_by_id(token_rows(token_maps)),
         "sunmote": sunmote_upgrade_pairs(load(SUNMOTE_PAIRS), db_by_id),
     }
     # In the fork formatter's layout, because the sync copies it into the fork

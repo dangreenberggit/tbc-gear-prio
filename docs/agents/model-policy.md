@@ -24,15 +24,13 @@ Check again when verify gains a step.
 ## GLM worker types
 
 - **Card limits.** GLM workers install no packages (owner, 2026-10-23), so
-  give them a checkout whose packages are installed. No agent in a
-  session on this card can run `gh`, Sonnet included, and `git push` to
-  GitHub is expected to fail too (untested), because
-  `~/.claude_router/settings.json` denies reads of `~/.config/gh` for the
-  whole session (`grep -n config/gh ~/.claude_router/settings.json`).
-  Push from the "Claude" card. The card's sandbox allows writes only under `~/.npm` and
-  `~/.cache`, so `pnpm wt:pair` probably fails there too (hypothesis,
-  untested;
-  `docs/reviews/feat-glm-worker-policy.md`: "Not a defect").
+  give them a checkout whose packages are installed. Checked on this card
+  on 2026-12-08: `gh auth status` prints a logged-in account (rc=0);
+  `git ls-remote origin` succeeds in the main repo and in the fork;
+  `grep -n config/gh ~/.claude_router/settings.json` shows a deny of
+  `Edit(~/.config/gh/**)` and the path in the agent-guard hook's protected
+  list, and no deny of reads; and `pnpm wt:pair` makes a pair. These
+  checks did not run `git push`.
 
 ## Stage-gate seats
 

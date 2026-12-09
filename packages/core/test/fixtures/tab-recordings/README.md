@@ -50,11 +50,21 @@ plausibility warnings, so the stored `ranking.plausibilityWarnings` field was
 removed from all six files by script, with no re-record and no other value
 change. This repo's own engine keeps its warnings for its command-line report.
 
+The `legacy` cut (2026-12-08) removed the fork's older way of pricing set
+bonuses, which simmed each bonus's added pieces as one package. The files were
+not re-recorded, so they still carry keys the fork no longer writes or reads:
+`setContext.usesBonusGear`, `commitBreaks` and `commitPackageDeltaDps`, the
+`dps` of each `futureBonuses` entry, and the `setBonuses` entries'
+`packageDeltaDps`, `bonusDps`, `bonusDpsNet`, `se` and `gemSubstitutions`, and
+the sim counters `ranking.bonusGearSims` and `ranking.setBonusOffSims`. The
+fork's fixture loader ignores keys it does not know, and no test reads these.
+
 ## When a rule changes on purpose
 
-Test 536-X compares the fork's `ownSwapBreaks` and `setBonusNote` with
-each row's saved `setContext.singleBreaks` and `setBonusNote`. When either
-rule changes on purpose, update the frozen values without a sim: run
+Test 536-X compares the fork's `ownSwapBreaks` with each row's saved
+`setContext.singleBreaks`, or, for a row with no set context, with the breaks
+named in its saved `setBonusNote`. When that rule changes on purpose, update
+the frozen values without a sim: run
 `pnpm exec vitest run packages/core/test/fork-set-fixtures.test.ts`, take the
 `received` value vitest prints for each failing row, write it into that row's
 field, re-run until green, and say so in the commit.
