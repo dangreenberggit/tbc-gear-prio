@@ -2,12 +2,12 @@ Status: open
 Type: investigation
 Origin: owner, 2026-12-09, in chat (answer to Q8 of the `feat/pr-loc-cuts` merge, relayed verbatim by the orchestrating session)
 Blocks: none
-Blocked by: none
+Blocked by: the wowsims Upgrades tab PR being opened
 Related: 526
 
 # Could stored sims make a run after a small settings change faster?
 
-This is an investigation ticket, to look into before the wowsims PR. Nothing
+This is an investigation ticket, to look into right after the wowsims PR. Nothing
 is to be built until the findings are back and the owner decides.
 
 ## The owner's words
@@ -49,3 +49,7 @@ A written finding, linked here, that answers the three questions with a
 command or steps a reader can re-run, and a short note of what a change
 would take if the answer to 1 is no. The owner then decides whether to build
 anything.
+
+## Comments
+
+**2026-12-09, owner, in chat (verbatim):** "save 911 for right after the PR, actually." So the investigation waits until the wowsims Upgrades tab PR is opened.
