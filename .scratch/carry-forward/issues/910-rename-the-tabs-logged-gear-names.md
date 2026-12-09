@@ -1,4 +1,4 @@
-Status: open
+Status: closed
 Type: task
 Origin: docs/reviews/feat-pr-loc-cuts.md (row N1; quality review note N1, `.scratch/agent-reports/2026-12-08-general-task-pr-loc-review-quality.md`, gitignored, in the main checkout)
 Blocks: none
@@ -36,3 +36,18 @@ All line numbers are at fork `1106ffd09`.
 The fork's tab code has no type, function, field or file named for a log,
 `pnpm verify` is green, and the fork re-pin is done
 (`docs/agents/paired-worktrees.md` § Re-pin after a fork change).
+
+## Closed, 2026-12-09
+
+Verified by: tbc-new-fork@b11c94570, `git grep -n -i logged -- ui/features/upgrades` (from `vendor/tbc-new-fork`; no matches, rc=1)
+
+The types are `PlayerGear` and `PlayerGearItem`, not the plan's `WornGear`:
+the `wornGear()` test helper returns `WornSpec[]`, and the type now matches
+`PlayerGearSource`, which produces it. `logged-gear.ts` is `player-gear.ts`,
+and the setup field `logged` is `worn`. The two log-era leftovers the plan
+review found are gone too: the `'wcl-budget-exhausted'` error kind and
+`talentPointsByTree`, with the `getTalentTreePoints` stubs that fed it (the
+last one in `c617d622e`). This repo's `packages/core` keeps its `LoggedGear`
+names, as the commit body says. `pnpm verify` passed in full in the pair and
+again in `pnpm merge-to-dev`; the re-pin landed on `dev` in
+tbc-gear-prio@b4f9fbe1 (`docs/reviews/fix-pre-pr-fixes.md`).

@@ -1,4 +1,4 @@
-Status: open
+Status: closed
 Type: investigation
 Origin: owner, 2026-09-29, in chat (relayed verbatim by the orchestrating session)
 Blocks: none
@@ -224,3 +224,27 @@ the cut on 2026-12-09. Whether the per-sim store hands back a stale figure
 after a change is still this ticket's question; nothing measured here
 answers it. Reusing stored sims across a settings change on purpose is
 ticket 911. The ticket stays open.
+
+## Closed, 2026-12-09 (no bug in the current code)
+
+Verified by: tbc-new-fork@c617d622e, `npx vitest run ui/features/upgrades/model/rank_store_faults.test.ts` (from `vendor/tbc-new-fork`)
+
+Finding: after Stop and a change, the tab cannot hand back a figure from
+before the change. A stored sim is found only by its key, and the key is the
+whole request plus the sim version, seed and iterations
+(`ui/features/upgrades/model/engine/seams/sim-runner.ts:50-53` in the fork).
+The real runner reads nothing but the request and those options
+(`model/adapters/worker_pool_sim_runner.ts:77-98`), and each run reads the
+page's skeleton again (`model/run.ts:65,98`), so any change to the gear or to
+a setting that affects DPS changes the request, and with it the key. The
+settings case rests on that reading of the code; the gear case also has a
+test.
+
+The test is a guard for ticket 911, which will widen reuse. It is fork commit
+`e8905994b` (Stop moved to call 20 in `c617d622e`): it stops a run at its
+20th sim, changes the worn gear, and checks that the run on the used store
+ranks as a run on an empty store does while running fewer sims. A store key
+that leaves out the changed slot makes it fail on the ranking check, and a
+store that is never read makes it fail on the sim count
+(`docs/reviews/fix-pre-pr-fixes.md` § Checks). Landed on `dev` in
+tbc-gear-prio@b4f9fbe1.
