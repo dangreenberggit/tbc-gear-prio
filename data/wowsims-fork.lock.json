@@ -1,7 +1,7 @@
 {
 	"repo": "dangreenberggit/tbc-new",
 	"upstream": "wowsims/tbc-new",
-	"branch": "feat/pr-loc-cuts",
+	"branch": "feat/upgrades-tab-react",
 	"commit": "1106ffd09bb74b0e17706026bf25cb3f7323d778",
 	"branchedFrom": "24606be6bae2601e5ca3985431c8c1da2ab422c0",
 	"clonePath": "vendor/tbc-new-fork",
