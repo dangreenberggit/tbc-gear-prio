@@ -134,3 +134,23 @@ run.
 Each of items 1 to 5 is marked "explained / not an issue" in this file,
 or split out as its own ticket with a link here. Items 2, 4 and 5 are
 marked already. The World Breaker sim panic in item 2 is ticket 531.
+
+## Comments
+
+**2026-12-09, after cut MD D3 (branch `feat/pr-loc-cuts`, fork `4f4db98bc`).**
+The line numbers above stay pinned to fork `02d0ea2a`. Item 1's
+`__tbc_new_wasmconcurrency` is wowsims' own setting
+(`WASM_CONCURRENCY_STORAGE_KEY` at `ui/sim/sim.ts:80`, prefix `__tbc_new` at
+`ui/sim/constants/other.ts:57`), and it still exists. What D3 removed is the
+tab's own read of that key (`readWasmConcurrency` in
+`ui/features/upgrades/model/adapters/worker_pool_sim_runner.ts:34-48` at fork
+`58ea00480`). The tab now takes the count from the sim
+(`createRunContext`, `ui/features/upgrades/model/run.ts:49-50` at fork
+`1106ffd09`), which applies wowsims' default `min(4, floor(cores/2))` when the
+setting is unset (`ui/sim/sim.ts:170-179`). So a re-run of item 1's check can
+still set the count through that setting. The tab reads it once, when its run
+context is first made (`ui/features/upgrades/model/run_session.ts:62`), so set
+it before the first run on the page. Measured on 2026-12-09
+with the setting unset and 20 cores reported: 4 workers
+(`.scratch/agent-reports/2026-12-09-general-task-pr-loc-window.md` § 4,
+gitignored, in the main checkout).

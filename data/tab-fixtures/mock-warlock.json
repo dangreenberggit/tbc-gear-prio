@@ -415,7 +415,6 @@
           "piecesAfterSwap": 1,
           "nextThreshold": 3,
           "crossesThreshold": false,
-          "usesBonusGear": true,
           "singleDeltaDps": 11.08,
           "singleBreaks": [
             {

@@ -153,9 +153,7 @@ type Engine = {
     getGem: (id: number) => GemEntry | undefined;
   };
   epWeights: {
-    specWeightRecords: (spec: string) => {
-      weights: Readonly<Record<string, number>>;
-    };
+    specWeightRecord: (spec: string) => Readonly<Record<string, number>>;
   };
   mr: MetaRepairMod;
   meta: MetaMod;
@@ -499,7 +497,7 @@ describe.skipIf(!forkPresent)("repair matches brute force (535)", () => {
       const equipment = equipmentOf(fx);
       const gemsFx = e.cg.gemContext(
         e.gems.gemsForPhase(fx.phase),
-        e.epWeights.specWeightRecords(fx.spec).weights,
+        e.epWeights.specWeightRecord(fx.spec),
         fx.spec
       );
       const gBase = e.caps.gearHitRating(equipment, MELEE_HIT);

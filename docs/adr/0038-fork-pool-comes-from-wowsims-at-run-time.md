@@ -99,6 +99,11 @@ Magisters' Terrace (zone 4131) is in the pool, under the Sources dialog's
 "Heroic dungeon" entry, which starts unticked. So a default run ranks what
 `exclude` would rank, and one tick adds 76 items (1,948 rows).
 
+Note, 2026-12-08: the three-value setting is gone (fork commit `4f4db98bc`,
+branch `feat/pr-loc-cuts`). The pool now always takes heroic five-man drops,
+and `DEFAULT_OFF_SOURCE_KEYS` in the fork's `model/settings_pool.ts` starts the
+"Heroic dungeon" source unticked, as `include-unticked` did.
+
 The owner's words on heroic dungeons, both from 2026-08-03 and about the
 builder:
 

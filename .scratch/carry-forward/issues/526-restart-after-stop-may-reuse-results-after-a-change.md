@@ -187,3 +187,40 @@ runner was called for every request not seen before.
 - Whether a `stopped` result should be marked stale after a change. The
   `stopped` table renders as empty (ticket 286), so there is nothing to
   mark.
+
+## Note, 2026-12-08 (`legacy` cut, branch `feat/pr-loc-cuts`)
+
+The fork's older set-bonus pricing is gone: its package sims and its worn-1
+pair sim no longer run. Those sims used the same per-sim store as every other
+sim, and the remaining set sims still do, so neither kind of stored entry
+above changed. The plan's `cache` slice
+(`.scratch/plans/2026-12-07-pr-loc-cuts.md` in the main checkout) handles the
+whole-ranking entry. The ticket stays open.
+
+## Note, 2026-12-08 (`cache` cut, branch `feat/pr-loc-cuts`)
+
+The whole-ranking entry above is gone. The tab no longer stores a finished
+ranking or the hash of the run's inputs that keyed it (fork `rank.ts`,
+`rank-setup.ts`); only the per-sim entries remain. A Simulate with nothing
+changed now reads each sim back from the store and runs none; before, it
+returned the stored ranking at once. A Simulate after a Stop works as before,
+because a stopped run never stored a ranking. The fork's
+`model/rank_store_faults.test.ts` now runs a simple form of the test proposed
+above: after a Stop, a run on the same store ranks as a run on an empty store.
+It does not change the gear between the two runs, so it does not settle this
+ticket. The ticket stays open.
+
+## Note, 2026-12-09 (`cache` cut measured, kept)
+
+What the `cache` cut changed, measured in the 2026-12-09 window
+(`docs/reviews/feat-pr-loc-cuts.md`, "Gates and live checks, 2026-12-09"):
+a second press of Run with nothing changed sends no sims and gives the same
+rows on both builds. Before the cut it took 0.1 s; after it, 2.7 s and 2.6 s
+at cap 40 and 16.1 s uncapped (feral, 718 rows), because each of the run's 944
+sims is read back from the per-sim store
+(`ui/features/upgrades/model/engine/sim-calls.ts` in the fork). A reload still
+starts a full run on both builds: neither store survives one. The owner kept
+the cut on 2026-12-09. Whether the per-sim store hands back a stale figure
+after a change is still this ticket's question; nothing measured here
+answers it. Reusing stored sims across a settings change on purpose is
+ticket 911. The ticket stays open.

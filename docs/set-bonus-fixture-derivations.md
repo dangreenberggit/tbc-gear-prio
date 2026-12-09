@@ -45,6 +45,18 @@ that derive cases for them are history. 511-SZ and 511-SF were deleted;
 on, close-calls, the full view at the highest-credit bonus); 511-SH compares
 three hashes (unset, "off", "on").
 
+**Removed pricing, 2026-12-08 (`legacy` cut).** The fork no longer has its
+older way of pricing set bonuses: the package sims, the net correction
+(`bonusDps`, `bonusDpsNet`, `netInflation`), the worn-1 pair sim
+(`selfConfound`), `commitBreaks`, the futures' and pieces' `dps`, the
+package path that gave a future its `pieces` and `breaks`
+(`pathToThreshold`), and the flag that chose between the two ways
+(`measureSetBonuses`). Every ranking is now valued by its bonus gear, and a
+future's `pieces` and `breaks` are its bonus gear's. Derivations of those figures below are history;
+no test asserts them. 491-P, 492-F, 502-B, 502-D, 502-E and case 8 were
+deleted, and the cases that compared a flag-off run with a flag-on one now
+check only the flag-on run.
+
 The main-repo suites are fork-gated and CI skips them
 (`docs/agents/known-traps.md`). To run them locally with the fork clone
 present:
@@ -182,7 +194,7 @@ Test: `packages/core/test/fork-set-net.test.ts`, case 476-B.
 holds Thunderheart wrist, waist and feet at own value 150, Thunderheart
 hands and legs at 100, and neutral chest and hands. The baseline is
 `3000 + 40`.
-Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_lost_thresholds.test.ts`, "the legs row's substituted package breaks Malorne 2pc — measured, net shown".
+Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_lost_thresholds.test.ts`, "the legs row's substituted package breaks Malorne 2pc, and that break is measured".
 
 - Singles: wrist, waist, feet `150`; hands and legs take Malorne 3→2 with
   no loss: `100`.
@@ -299,7 +311,7 @@ chest and legs.** The baseline is `3100`. Each single crosses the 2pc:
 `100 + 50 = 150`. The 2pc package needs 1 piece:
 `unmeasurable-at-this-worn-count`. `P_4` is head, chest and legs:
 `pkgΔ4 = 300 + 50 + 80 = 430`, `Σsingles 450`, `raw4 = −20`.
-Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_commit_breaks.test.ts`, "at worn 1 the 4pc value is recovered with one pair sim".
+Test: none since 2026-12-08, when the `legacy` cut removed the pair sim. The worn-1 credit from bonus gear is in `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_unmeasured_breaks.test.ts`, "with the 2pc one piece away, the bonus-gear rule credits the rows from their bonus gear".
 
 - The pair is head and chest: `pkgΔpair = 200 + 50 = 250`,
   `Σsingles(pair) = 300`, `B2 = 50`, `bonusDps4 = −20 + 2·50 = 80`, net 80.
@@ -317,7 +329,7 @@ with value 80 and an unmeasured commit break, false once that break has
 futures. `setBonusSubLine` gives `not_counted` for the first case with ON,
 `hover_hint` with OFF, `null` for an empty context and `hover_hint` for a
 row that only crosses a threshold.
-Tests: `vendor/tbc-new-fork/ui/features/upgrades/model/engine/set-potential.test.ts`, "covers future breaks and commit breaks" (491-P, under `setCreditUnmeasured`) and "the tab's sub-line choice follows the view's zero rule" (491-L).
+Test: `vendor/tbc-new-fork/ui/features/upgrades/model/engine/set-potential.test.ts`, "the tab's sub-line choice follows the view's zero rule" (491-L). 491-P ("covers future breaks and commit breaks") was deleted on 2026-12-08 with the commit breaks it covered.
 
 ## Engine review of 2026-09-25
 
@@ -356,7 +368,7 @@ Test: `packages/core/test/fork-set-net.test.ts`, case 492-J.
 **492-N (finding A2): worn Thunderheart hands plus Malorne head and chest
 (Malorne 2); pool Thunderheart head, chest and legs, and neutral head and
 chest.** The baseline is `3140`.
-Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_unmeasured_breaks.test.ts`, "with no break-free pair the worn-1 4pc net stays unset; the bonus-gear rule credits the rows from their bonus gear".
+Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_unmeasured_breaks.test.ts`, "with the 2pc one piece away, the bonus-gear rule credits the rows from their bonus gear".
 
 - Singles: Thunderheart head and chest each break the Malorne 2pc:
   `100 + 50 − 40 = 110`. Legs: `150`.
@@ -395,10 +407,10 @@ than the row, each with its own stats as `dps`.
 
 **502-A (identity):** see 490-B. Every `P_4` member's `deltaDps + credit`
 is `pkgΔ4 = 320`.
-Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_piece_stats.test.ts`, "a package member's ON figure equals the measured package delta".
+Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_piece_stats.test.ts`, "a package member's ON figure equals the package's DPS gain".
 
 **502-B (stop condition, pure).**
-Test: `vendor/tbc-new-fork/ui/features/upgrades/model/engine/set-potential.test.ts`, "an increment whose bonus floors to 0 is never the credited bonus, but its pieces still count".
+Test: none since 2026-12-08, when the `legacy` cut removed the itemized credit it checked.
 
 - Both bonuses below the floor (2pc 4, 4pc 3), pieces A 30, B 20, C 10:
   no step can be the stop, so the credit is 0, not 60.
@@ -428,12 +440,12 @@ and C (−10) and also breaks Malorne Harness 2pc (40). `R_2 = 50 + 100 −
 summing to 130. With B at −100 instead, `R_4 = 10`, the stop is 2 and the
 terms end after Breaks 4pc −70 (credit 80). The second 502-B context has no
 2pc bonus term: its terms are A +10, bonus 4pc +80, B +20, C −5.
-Test: `vendor/tbc-new-fork/ui/features/upgrades/model/engine/set-potential.test.ts`, "the terms are itemized by increment, add up to the credit and end at the credited bonus".
+Test: none since 2026-12-08, when the `legacy` cut removed the itemized credit it checked.
 
 **502-E (unmeasured, pure).** A 4pc of 80 whose piece has no `dps` is
 unmeasured: credit 0. A 2pc of 50 with a 20 break and no `pieces` field is
 credited as before 502: `50 − 20 = 30`, and it is not unmeasured.
-Test: `vendor/tbc-new-fork/ui/features/upgrades/model/engine/set-potential.test.ts`, "a piece without a figure zeroes the credit; a future with no pieces field is credited as before".
+Test: none since 2026-12-08, when the `legacy` cut removed the per-piece figures it checked.
 
 **502-F (OFF):** the 490-B ranking with Set potential off sorts on
 `deltaDps`: chest, head, shoulder (100), neutral legs 8289 and hands 10140
@@ -502,13 +514,13 @@ gate copies the hands (the first in slot order) in both sims: set-kept,
 worn is broken, so the flag adds exactly these two sims. The package
 request is simmed once. The hands row's 2pc future has 50 and 0.6; its
 4pc future has neither.
-Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_same_gear_check.test.ts`, "the 2pc same-gear bonus is the bonus alone, for two new sims".
+Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_same_gear_check.test.ts`, "the 2pc same-gear bonus is the bonus alone, from two sims".
 
 **511-G2 (the gate leaves out interactions).** 511-G with the term
 `{[hands, legs], 9}`. The package sims at `3259`, so today's
 `bonusDps = 259 − 200 = 59`. Both copies keep the term:
 `sameGearDps = 3259 − 3209 = 50`, the bonus alone.
-Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_same_gear_check.test.ts`, "the check leaves out stats worth more together; package minus singles keeps them".
+Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_same_gear_check.test.ts`, "the check leaves out stats worth more together".
 
 **511-H (an id effect among the pieces the gate changes).** Scenario kind:
 a set package in which a piece with a Go effect keyed by its item id is
@@ -555,7 +567,7 @@ head (100), its path to 4 adds chest and shoulder (100 each), and its own
 (`400 + 50 + 80 − 40`). Case 8 (the same worn gear with neutrals): the flag
 adds the 2 ladder rungs and 2 gate sims for each of the Thunderheart 2pc
 and 4pc, 6 in all.
-Tests: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_bonus_net.test.ts`, "no neutral replacement is needed — the ladder measures B on the worn gear" (case 7) and "flag absent — no brokenSetValues; the flag adds only the ladder, check and bonus-gear sims" (case 8).
+Tests: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_bonus_net.test.ts`, "no neutral replacement is needed — the ladder measures B on the worn gear" (case 7). Case 8 ("flag absent — no brokenSetValues; …") was deleted on 2026-12-08 with the flag.
 
 **512-W — a worn bonus from a set that no hand-kept table lists.** Kind: a
 non-tier set with bonuses at 2 and 4 (dungeon, crafted, other classes'
@@ -910,21 +922,15 @@ Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_bonus_gear.test.t
   `100 + 320 + 130`, Wastewalker at 1, `3550 − 3030 = 520`, naming
   (659,2) 30.
 
-**511-PR — the rule is swapped in one place, with a cache key per rule.**
+**511-PR — one partner rule, with no cache key.**
 Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_bonus_gear.test.ts`, "the partner rule is close-calls, has no cache key, and sims each close partner set once".
-On PS_SCENARIO with one shared store:
+On MALORNE_SHOULDER_CHEST_SCENARIO with one shared store:
 
-- Unset: `setStepSims.partnerRule` is "sum-of-singles" and the hashed
-  object has no `partnerRule` key. A second unset run is served from the
-  cache: 0 sims, the same hash.
-- "single-swap": the hash holds `"partnerRule":"single-swap"`, the ranking
-  is a new one, and the Pauldrons row's 2pc pieces are pathToThreshold's,
-  the hands.
-- "every-combination": 8 audit entries (four rows, counts 2 and 4), each
-  with every partner set (3 for the 2pc, 1 for the 4pc) and a total. The
-  Pauldrons row's 2pc totals are chest −20, hands −26 and legs
-  `8 − 12 + 50 = 3046 − 3090 = −44`; Z's estimates −70, −76, −94; the choice
-  is the chest. Each of the three gears is simmed exactly once.
+- The hashed object has no `partnerRule` key. A second run is served from
+  the cache: 0 sims, the same hash.
+- Each of three gears with the Thunderheart Pauldrons is simmed exactly
+  once: with the Thunderheart chest; with the Malorne chest and Thunderheart
+  hands; with the Malorne chest and Thunderheart legs.
 
 **511-PN — partner sets that do not nest.** Kind: the best 2pc partner is
 not in the best 4pc partner set. Example: worn Primal Intent 3/3, model
@@ -946,7 +952,7 @@ step context with `singleDeltaDps 30`, one eligible 2pc future at
 `170 − 30 = 140` with or without it; not unmeasured; the hover hint; a step
 context with only that commit break shows no sub-line; the only term is the
 stop, naming no break (W-CB1).
-Test: `vendor/tbc-new-fork/ui/features/upgrades/model/engine/set-potential.test.ts`, "a bonus-gear ranking's credit and disclosure do not read the top package's breaks".
+Test: `vendor/tbc-new-fork/ui/features/upgrades/model/engine/set-potential.test.ts`, "a row is credited its bonus gear's DPS less its own, with no break".
 
 **511-A3R — two set rings key to one slot (known limit d).** Zanzil's
 Concentration 462 rings 19893 and 19905, own value 100, model 2pc 40.
@@ -1320,16 +1326,14 @@ Malorne 2pc. The gear before the 4pc step is Gauntlets + Leggings: 6 − 12
   the baseline's se, as `stepGearSe` does, so the two are equal. The
   Pauldrons and Chestguard rows' own swaps already break Malorne 2pc
   (`singleBreaks`), so no step newly loses it and nothing is split.
-  `setBonusOffSims`: one distinct request, simmed once; its plain gear
-  before (Gauntlets + Leggings) is the 2pc step gear, already in the store.
-  Exactly one call wears 1,029,100, 1,029,096, 31034 and 31044.
+  One bonus-off sim: one distinct request, simmed once. Exactly one call
+  wears 1,029,100, 1,029,096, 31034 and 31044.
 
 Test (511-LS): `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_break_split.test.ts`, "an increment that newly loses a worn bonus is split into its Breaks line and its pieces line".
 
 **511-LN.** 511-R's scenario wears nothing, so no step loses a worn
-bonus: no line values, no `bonusOffDps`, and `setBonusOffSims` all zeros.
-The Gauntlets row's steps (150, 240) and `setStepSims` (gears 4, simmed
-5, from the store 11) are 511-R's.
+bonus: no line values, no `bonusOffDps`, and no bonus-off sim. The
+Gauntlets row's steps (150, 240) are 511-R's.
 Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_break_split.test.ts`, "increments that break nothing are not split and add no sim".
 
 **511-LR.** Worn Malorne shoulder and chest (own value 0, 2pc 90); pool
@@ -1340,9 +1344,8 @@ that newly breaks Malorne 2pc. The gear before is the row's single swap;
 the bonus-off gear sends the Malorne chest as a set-less copy: 6 − 90 =
 −84. Breaks −84 − 6 = −90; pieces 78 − (−84) = 162; −90 + 162 = 72. The
 Chestguard row: single 12 − 90 = −78 with its own break; its step with
-the Gauntlets is 78 − (−78) = 156, not split. `setBonusOffSims`: one
-request, simmed once, and its plain request (the Gauntlets single swap)
-is in the store. Request identity (C244): the bonus-off request with the
+the Gauntlets is 78 − (−78) = 156, not split. One bonus-off sim, and its
+plain request is the Gauntlets single swap. Request identity (C244): the bonus-off request with the
 copy id 1,029,096 set back to 29096 and its copy row dropped equals the
 request whose sim gave the Gauntlets single swap.
 Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_break_split.test.ts`, "a first increment's bonus-off request is the row's single-swap request with copies".
@@ -1371,8 +1374,7 @@ Test: `packages/core/test/fork-set-net.test.ts`, case 511-L2.
 1,029,100 with 31034 and 31044, which only the bonus-off request does.
 The Gauntlets and Leggings rows keep 511-PS's steps (38, 10; 56, 10)
 with no line values, and their 4pc futures get none of the three fields.
-`setBonusOffSims`: one request, 0 simmed, 1 failed; its plain gear before
-is in the store. The credits stay 511-PS's: Gauntlets 54 − 6 = 48,
+One bonus-off sim, and it fails. The credits stay 511-PS's: Gauntlets 54 − 6 = 48,
 Leggings 54 + 12 = 66.
 Test: `vendor/tbc-new-fork/ui/features/upgrades/model/rank_set_break_split.test.ts`, "a failed bonus-off sim leaves the increment unsplit".
 

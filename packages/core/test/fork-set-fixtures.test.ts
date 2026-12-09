@@ -5,10 +5,8 @@
  * checks the shipped fork `set-potential.ts` against every row of the six real sim
  * recordings in `fixtures/tab-recordings/`, so a wrong figure on a row no
  * render captured, or one below the popover's 0.1 DPS resolution, still fails.
- * The reference walk below is written from the rule's statement (design.md §1
- * of the 502 stage, ADR-0034), not from `set-potential.ts`. A bonus-gear ranking (ticket 511:
- * rows carry `setContext.usesBonusGear`) is checked against `referenceBonusGear`,
- * written from plan 511-512-set-credit's rule for one row, instead.
+ * Each row's credit is checked against `referenceBonusGear`, written from plan
+ * 511-512-set-credit's rule for one row, not from `set-potential.ts`.
  *
  * The recordings are frozen test data: nothing automatic re-records them, and
  * the tab's page checks no longer read them (stage tab-checks-without-sims).
@@ -37,13 +35,10 @@ type Break = {
   threshold: number;
   dps?: number;
 };
-type Piece = { itemId: number; name: string; dps?: number };
 type Future = {
   threshold: number;
   piecesNeeded: number;
-  dps?: number;
   breaks?: Break[];
-  pieces?: Piece[];
   sameGearDps?: number;
   sameGearSe?: number;
   belowNoise?: true;
@@ -56,11 +51,9 @@ type SetContext = {
   piecesWornBefore: number;
   piecesAfterSwap: number;
   crossesThreshold: boolean;
-  usesBonusGear?: true;
   singleDeltaDps?: number;
   singleBreaks?: Break[];
   futureBonuses?: Future[];
-  commitBreaks?: Break[];
 };
 type Row = {
   itemId: number;
@@ -71,30 +64,13 @@ type Row = {
   owned?: boolean;
   setContext?: SetContext;
 };
-type SetBonus = {
-  setId: number;
-  threshold: number;
-  packageItemIds: number[];
-  packageDeltaDps: number;
-  unmeasured?: string;
-  selfConfound?: { threshold: number; dps?: number };
-};
 type Cutoff = { absDps: number };
 type Ranking = {
   cutoff: Cutoff;
   baseline: { dps: number };
   items: Row[];
-  setBonuses?: SetBonus[];
 };
 
-type Term =
-  | { kind: "bonus" | "piece" | "break"; dps: number }
-  | {
-      kind: "outcome";
-      threshold: number;
-      bonusGearDps: number;
-      isCredited: boolean;
-    };
 type ViewMod = {
   applyView: (
     r: Ranking,
@@ -106,66 +82,13 @@ type ViewMod = {
     item: { setContext?: SetContext },
     cutoff: Cutoff
   ) => number;
-  setCreditUnmeasured: (ctx: SetContext | undefined) => boolean;
-  setPotentialTerms: (
-    ctx: SetContext | undefined,
-    cutoff: Cutoff
-  ) => { credit: number; creditedThreshold: number; terms: Term[] };
 };
-type CutoffMod = { setBonusNoiseFloorDps: (cutoff: Cutoff) => number };
 
 function load(name: string): Ranking {
   const file = JSON.parse(
     readFileSync(join(fixtureDir, `${name}.json`), "utf8")
   ) as { ranking: Ranking };
   return file.ranking;
-}
-
-/**
- * R1 as the owner approved it: walk the futures in threshold order; each increment
- * adds its floored bonus, the own stats of each path piece not yet counted,
- * and minus each path break not yet charged at its measured value. Only an increment
- * whose floored bonus is above 0 can be the credited bonus; the credit is the largest
- * running total at such an increment, or 0. Any unmeasured figure gives 0.
- */
-function referenceR1(
-  ctx: SetContext | undefined,
-  floor: number
-): { credit: number; creditedThreshold: number } {
-  const futures = [...(ctx?.futureBonuses ?? [])].sort(
-    (a, b) => a.threshold - b.threshold
-  );
-  if (futures.length === 0) return { credit: 0, creditedThreshold: 0 };
-  const unmeasured =
-    futures.some(
-      (f) =>
-        f.dps === undefined ||
-        (f.breaks ?? []).some((b) => b.dps === undefined) ||
-        (f.pieces ?? []).some((p) => p.dps === undefined)
-    ) || (ctx?.commitBreaks ?? []).some((b) => b.dps === undefined);
-  if (unmeasured) return { credit: 0, creditedThreshold: 0 };
-  const counted = new Set<number>();
-  const charged = new Set<string>();
-  let running = 0;
-  let best = { credit: 0, creditedThreshold: 0 };
-  for (const f of futures) {
-    const bonus = f.dps! > floor ? f.dps! : 0;
-    running += bonus;
-    for (const p of f.pieces ?? []) {
-      if (counted.has(p.itemId)) continue;
-      counted.add(p.itemId);
-      running += p.dps!;
-    }
-    for (const b of f.breaks ?? []) {
-      const key = `${b.setId}:${b.threshold}`;
-      if (charged.has(key)) continue;
-      charged.add(key);
-      running -= b.dps!;
-    }
-    if (bonus > 0 && running > best.credit)
-      best = { credit: running, creditedThreshold: f.threshold };
-  }
-  return best;
 }
 
 /**
@@ -179,10 +102,11 @@ function referenceR1(
  * starts at 0, and the credit is the best c.
  */
 function referenceBonusGear(
-  ctx: SetContext,
+  ctx: SetContext | undefined,
   floor: number
 ): { credit: number; creditedThreshold: number; creditedTotal: number } {
   const none = { credit: 0, creditedThreshold: 0, creditedTotal: 0 };
+  if (!ctx) return none;
   const futures = [...(ctx.futureBonuses ?? [])].sort(
     (a, b) => a.threshold - b.threshold
   );
@@ -210,35 +134,8 @@ function referenceBonusGear(
   return best;
 }
 
-/**
- * A piece's own stats from its ranked row: its single delta, plus the worn
- * bonuses it breaks alone (inside that delta already), minus the bonus it
- * crosses alone at worn 1 (the 4pc `selfConfound`, ticket 492).
- */
-function ownFromRow(row: Row, setBonuses: SetBonus[]): number | undefined {
-  const ctx = row.setContext;
-  let own = row.deltaDps;
-  for (const b of ctx?.singleBreaks ?? []) {
-    if (b.dps === undefined) return undefined;
-    own += b.dps;
-  }
-  if (ctx?.crossesThreshold) {
-    const confound = setBonuses.find(
-      (b) =>
-        b.setId === ctx.setId &&
-        b.selfConfound !== undefined &&
-        b.selfConfound.threshold > ctx.piecesWornBefore &&
-        b.selfConfound.threshold <= ctx.piecesAfterSwap
-    )?.selfConfound?.dps;
-    if (confound === undefined) return undefined;
-    own -= confound;
-  }
-  return own;
-}
-
-// ON top 16 of the tab's view, printed at 4 decimals. Every file is a bonus-gear
-// ranking: each row's credit is the one check 3s compares with
-// `referenceBonusGear`, written from the bonus-gear rule, so this list pins the order
+// ON top 16 of the tab's view, printed at 4 decimals. Each row's credit is the
+// one check 1 compares with `referenceBonusGear`, so this list pins the order
 // and sums that check already holds row by row. No ret row gets Set
 // potential (no ret bonus clears its same-gear check and the screen drops
 // Justicar), so ret's figures are its rows' deltaDps. Shadowmaster's Boots
@@ -284,117 +181,49 @@ const PINNED_ON_TOP16: Record<string, Array<[string, number]>> = {
   ],
 };
 
-// Identity rows are counted on rankings without the bonus-gear rule only. A bonus-gear
-// ranking (every file here) checks its credited
-// rows against their credited gear's sim in check 4s instead.
-const FIXTURES: Array<{ name: string; identityRows: number }> = [
-  { name: "feral-p3-nordrassil4", identityRows: 0 },
-  { name: "feral-p3-p2bis", identityRows: 0 },
-  { name: "feral-p3-th-hands-legs", identityRows: 0 },
-  { name: "feral-p2-malorne4", identityRows: 0 },
-  { name: "ret-p3-p2", identityRows: 0 },
-  { name: "feral-p5-th4pc", identityRows: 0 },
+const FIXTURES = [
+  "feral-p3-nordrassil4",
+  "feral-p3-p2bis",
+  "feral-p3-th-hands-legs",
+  "feral-p2-malorne4",
+  "ret-p3-p2",
+  "feral-p5-th4pc",
 ];
 
 describe.skipIf(!forkPresent)("set potential on tab fixtures (502)", () => {
-  for (const { name, identityRows } of FIXTURES) {
+  for (const name of FIXTURES) {
     it(name, async () => {
       const view = {
         ...(await importForkUpgrades<ViewMod>("engine/view.ts")),
         ...(await importForkUpgrades<ViewMod>("engine/set-potential.ts")),
       };
-      const { setBonusNoiseFloorDps } =
-        await importForkUpgrades<CutoffMod>("engine/cutoff.ts");
       const ranking = load(name);
-      // A bonus-gear ranking's same-gear value is one sim minus another, so its
-      // check floor is the item bar; a flag-off bonus folds four sims and gets
-      // the √2 floor (ticket 623).
-      const bonusGearFloor = ranking.cutoff.absDps;
-      const fourSimFloor = setBonusNoiseFloorDps(ranking.cutoff);
-      const setBonuses = ranking.setBonuses ?? [];
-      const byId = new Map(ranking.items.map((r) => [r.itemId, r]));
+      // A same-gear value is one sim minus another, so its check floor is the
+      // item bar (ticket 623).
+      const floor = ranking.cutoff.absDps;
 
-      let identities = 0;
       for (const row of ranking.items) {
-        const ctx = row.setContext;
         const where = `${name} row ${row.itemId} ${row.name}`;
-
-        if (ctx?.usesBonusGear) {
-          // 3s. the shipped credit equals the bonus-gear rule's reference walk
-          const ref = referenceBonusGear(ctx, bonusGearFloor);
-          const credit = view.rankableSetPotential(row, ranking.cutoff);
-          expect(Math.abs(credit - ref.credit), `${where} credit`).toBeLessThan(
-            1e-9
-          );
-          // 4s. a credited row that replication did not rewrite shows the sim
-          // of its credited gear
-          if (
-            ref.creditedThreshold !== 0 &&
-            row.seMethod !== "paired-replicate"
-          ) {
-            expect(
-              Math.abs(row.deltaDps + credit - ref.creditedTotal),
-              `${where} credited gear`
-            ).toBeLessThanOrEqual(1e-6);
-          }
-          continue;
-        }
-
-        for (const f of ctx?.futureBonuses ?? []) {
-          // 1. every measured future has a path, and every piece a figure
-          if (f.dps !== undefined)
-            expect(f.pieces, `${where} ${f.threshold}pc pieces`).toBeDefined();
-          for (const p of f.pieces ?? []) {
-            expect(p.dps, `${where} piece ${p.itemId}`).toBeDefined();
-            // 2. the engine's own stats match the piece's ranked row
-            const pieceRow = byId.get(p.itemId);
-            expect(pieceRow, `${where} piece ${p.itemId} row`).toBeDefined();
-            if (pieceRow!.seMethod === "paired-replicate") continue;
-            const own = ownFromRow(pieceRow!, setBonuses);
-            expect(own, `${where} piece ${p.itemId} own`).toBeDefined();
-            expect(
-              Math.abs(p.dps! - own!),
-              `${where} piece ${p.itemId} own`
-            ).toBeLessThanOrEqual(1e-6);
-          }
-        }
-
-        // 3. the shipped credit equals the reference walk, and the popover
-        // terms add up to it
-        const ref = referenceR1(ctx, fourSimFloor);
+        // 1. the shipped credit equals the bonus-gear rule's reference walk
+        const ref = referenceBonusGear(row.setContext, floor);
         const credit = view.rankableSetPotential(row, ranking.cutoff);
         expect(Math.abs(credit - ref.credit), `${where} credit`).toBeLessThan(
           1e-9
         );
+        // 2. a credited row that replication did not rewrite shows the sim
+        // of its credited gear
         if (
-          (ctx?.futureBonuses ?? []).length > 0 &&
-          !view.setCreditUnmeasured(ctx)
+          ref.creditedThreshold !== 0 &&
+          row.seMethod !== "paired-replicate"
         ) {
-          const { terms } = view.setPotentialTerms(ctx, ranking.cutoff);
-          const sum = terms.reduce((s, t) => s + ("dps" in t ? t.dps : 0), 0);
-          expect(Math.abs(sum - credit), `${where} terms`).toBeLessThan(1e-9);
+          expect(
+            Math.abs(row.deltaDps + credit - ref.creditedTotal),
+            `${where} credited gear`
+          ).toBeLessThanOrEqual(1e-6);
         }
-
-        // 4. a row whose credited path is a measured package shows its delta
-        if (ref.creditedThreshold === 0 || !ctx) continue;
-        const pkg = setBonuses.find(
-          (b) =>
-            b.setId === ctx.setId &&
-            b.threshold === ref.creditedThreshold &&
-            b.unmeasured === undefined &&
-            b.packageItemIds.includes(row.itemId)
-        );
-        if (!pkg) continue;
-        identities += 1;
-        if (row.seMethod === "paired-replicate") continue;
-        expect(
-          Math.abs(row.deltaDps + credit - pkg.packageDeltaDps),
-          `${where} identity`
-        ).toBeLessThanOrEqual(1e-6);
       }
-      expect(identities, `${name} identity rows`).toBe(identityRows);
 
-      // 5. the tab's ON order, and OFF sorted by deltaDps alone
+      // 3. the tab's ON order, and OFF sorted by deltaDps alone
       const pinned = PINNED_ON_TOP16[name];
       if (pinned) {
         const on = view.applyView(ranking, {
@@ -479,7 +308,7 @@ describe.skipIf(!forkPresent)("own-swap breaks on tab fixtures (536)", () => {
     );
     const { SIM_ORDER } = await importForkUpgrades<SlotsMod>("engine/slots.ts");
 
-    for (const { name } of FIXTURES) {
+    for (const name of FIXTURES) {
       const file = JSON.parse(
         readFileSync(join(fixtureDir, `${name}.json`), "utf8")
       ) as FixtureFile;

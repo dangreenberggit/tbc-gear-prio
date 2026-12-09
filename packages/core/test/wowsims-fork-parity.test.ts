@@ -14,8 +14,12 @@
  * behaviour-changing edit to either copy fails this test", which was false
  * for roughly half the ported modules — ticket 165):
  *
- * - Ranked deltas, SE, rank, cutoff and set-bonus synergy are compared, so a
- *   mutation in the arithmetic downstream of a sim observation fails here.
+ * - Ranked deltas, SE, rank and cutoff are compared, so a mutation in the
+ *   arithmetic downstream of a sim observation fails here. Set-bonus values
+ *   are not: the fork prices a set by simming the gear that completes it, a
+ *   method this repo's engine does not have, so the two cannot agree. The
+ *   recordings therefore hold none of the fork's set-check requests, and the
+ *   fork's set step here only takes its failed-sim path, which is asserted.
  * - Composed requests are compared, so a mutation confined to request
  *   *composition* also fails here. That covers `compose` itself, gem fill,
  *   meta repair, enchant carry-over and stat computation. Before ticket 165
@@ -973,9 +977,8 @@ describe.runIf(canRunForkSide)("wowsims-fork-parity (E-W3)", () => {
     expect(forkRequests).toEqual(thisRepoRequests);
 
     // The assertion E-W3 exists for: same deltas, same SE, same rank — not
-    // a deep-equal on the whole Ranking, since assumptions.presetId is
-    // deliberately spelled differently between the two (rank-setup.ts's doc
-    // comment: the fork has no on-disk skeleton file to name).
+    // a deep-equal on the whole Ranking, since the fork's Ranking drops the
+    // fight, preset id and standing assumptions this repo's still carries.
     expect(thisRepoRanking.baseline.dps).toBe(forkRanking.baseline.dps);
     expect(
       thisRepoRanking.items.map((i) => ({
@@ -1006,46 +1009,15 @@ describe.runIf(canRunForkSide)("wowsims-fork-parity (E-W3)", () => {
       thisRepoRanking.items.some((i) => i.seMethod === "paired-replicate")
     ).toBe(true);
 
-    // setBonuses: same completion-package synergy on both engines — the
-    // uncovered path ticket 155 names (set-bonus.ts, set-value.ts). Proves
-    // the 2pc Lightbringer package is actually measured, not merely present.
-    expect(thisRepoRanking.setBonuses?.length).toBeGreaterThan(0);
+    // The recordings hold no request for the fork's same-gear set check, so
+    // that sim fails and the Lightbringer 2pc ends unmeasured.
     expect(
-      thisRepoRanking.setBonuses?.map((b) => ({
-        setId: b.setId,
-        threshold: b.threshold,
-        packageItemIds: b.packageItemIds,
-        packageDeltaDps: b.packageDeltaDps,
-        bonusDps: b.bonusDps,
-        se: b.se,
-        unmeasured: b.unmeasured,
-      }))
-    ).toEqual(
-      forkRanking.setBonuses?.map(
-        (b: NonNullable<typeof forkRanking.setBonuses>[number]) => ({
-          setId: b.setId,
-          threshold: b.threshold,
-          packageItemIds: b.packageItemIds,
-          packageDeltaDps: b.packageDeltaDps,
-          bonusDps: b.bonusDps,
-          se: b.se,
-          unmeasured: b.unmeasured,
-        })
-      )
-    );
-    // Standing assumptions: the disclosure surface is what tells a reader
-    // which weights and which omissions produced a shortlist, so a port that
-    // drops one is a silent honesty regression, not a cosmetic diff. Compared
-    // by id (not detail text) because rank.ts deliberately spells presetId
-    // differently on each side. Without this, gutting disclosure.ts entirely
-    // still passed E-W3 — found by the adversarial pre-merge review of
-    // feat/sweep-tab-tickets, 2026-08-14.
-    expect(
-      thisRepoRanking.assumptions.standing.map((a) => a.id).sort()
-    ).toEqual(
-      forkRanking.assumptions.standing.map((a: { id: string }) => a.id).sort()
-    );
-    expect(thisRepoRanking.assumptions.standing.length).toBeGreaterThan(0);
+      (forkRanking.setBonuses ?? []).map((b) => [
+        b.setId,
+        b.threshold,
+        b.unmeasured,
+      ])
+    ).toEqual([[680, 2, "sim-failed"]]);
 
     // Broadening the pool and seed count (ticket 155) pushed real elapsed
     // time for both engines' dynamic-imported dependency graphs past

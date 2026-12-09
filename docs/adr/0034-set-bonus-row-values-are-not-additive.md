@@ -105,7 +105,9 @@ cover issue." The cover point became its own ticket.
   package pieces outside the row's slot. A row outside the package is
   substituted into it. Fork `set-context.ts` `applySetContext` attaches these
   path pieces to each future as `pieces`, emitted (even when empty)
-  whenever it builds a path for that future.
+  whenever it builds a path for that future. **Amended 2026-12-08 (`legacy`
+  cut):** the fork no longer builds paths; a future's `pieces` and `breaks`
+  come only from its chosen partner gear (ADR-0035).
 - **Own stats of a piece p.** `own(p)` is p's single delta, read before
   paired replication, plus the measured value of each worn bonus p breaks on
   its own, minus the 2pc of its set that p completes on its own (only when

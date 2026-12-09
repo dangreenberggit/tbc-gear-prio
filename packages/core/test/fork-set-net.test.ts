@@ -8,10 +8,9 @@
  * whose DPS is `BASE + Σ itemValue[id] + active implemented set bonuses by piece
  * count`, plus any interaction terms a case adds (ticket 511; set-less copies
  * are valued as their originals and count toward no set). Because that model is
- * exact, the corrected `bonusDpsNet`, the measured
- * broken-bonus value `B` (`brokenSetValues`), and the `applyView` credit/sort
- * are asserted against literals derived from the model by hand — not recomputed
- * the way the code does.
+ * exact, the broken-bonus value `B` (`brokenSetValues`) and the `applyView`
+ * credit/sort are asserted against literals derived from the model by hand —
+ * not recomputed the way the code does.
  *
  * The seam is the module interface (`rankUpgrades` + `applyView` /
  * `rankableSetPotential`) through the fork engine, plus the pure view functions
@@ -53,7 +52,7 @@ const ITERATIONS = 5000;
 const BASE_DPS = 3000;
 
 // Real set-piece ids (Thunderheart Harness 676, Malorne Harness 640), each in a
-// distinct SIM_ORDER slot so a package can add several at once.
+// distinct SIM_ORDER slot so one gear can add several at once.
 const THUNDERHEART = {
   head: 31039, // Thunderheart Cover
   shoulder: 31048, // Thunderheart Pauldrons
@@ -284,15 +283,7 @@ function modelSetBonusNames(
   return names;
 }
 
-const FERAL_CHAR = { region: "US" as const, realm: "test", name: "netcase" };
-const FERAL_SUMMARY = {
-  reportCode: "net001",
-  fightId: 1,
-  encounterName: "Test Dummy",
-  killedAt: "2026-09-20T00:00:00.000Z",
-  route: "ranked" as const,
-  confidence: 1,
-};
+const FERAL_CHAR = { name: "netcase" };
 
 type WornSpec = { id: number; slot: SimOrderName };
 type PoolSpec = {
@@ -312,7 +303,6 @@ type PoolSpec = {
 type Scenario = {
   worn: WornSpec[];
   pool: PoolSpec[];
-  measureSetBonuses?: boolean;
   /** Overrides the module's per-item values for this scenario only. */
   itemValue?: ReadonlyMap<number, number>;
   /** Overrides the module's per-set bonuses for this scenario only. */
@@ -376,7 +366,6 @@ type Scenario = {
 };
 
 type ForkRanking = {
-  contentHash: string;
   complete?: boolean;
   substitutions: Array<{
     field: string;
@@ -397,35 +386,23 @@ type ForkRanking = {
       piecesAfterSwap: number;
       crossesThreshold: boolean;
       nextThreshold: number | null;
-      usesBonusGear?: true;
       singleDeltaDps?: number;
       singleBreaks?: Array<{ setId: number; threshold: number; dps?: number }>;
       futureBonuses?: Array<{
         threshold: number;
         piecesNeeded: number;
-        dps?: number;
         sameGearDps?: number;
         sameGearSe?: number;
         belowNoise?: true;
         bonusGearDps?: number;
         bonusGearSe?: number;
         partnerUnmeasured?: string;
-        partnerRule?: string;
         breaks?: Array<{ setId: number; threshold: number; dps?: number }>;
-        pieces?: Array<{ itemId: number; name: string; dps?: number }>;
+        pieces?: Array<{ itemId: number; name: string }>;
       }>;
-      commitBreaks?: Array<{ setId: number; threshold: number; dps?: number }>;
-      commitPackageDeltaDps?: number;
-      packages?: Array<{ threshold: number; deltaDps: number }>;
     };
   }>;
   baseline: { dps: number };
-  bonusGearSims?: {
-    partnerRule: string;
-    gears: number;
-    simmed: number;
-    fromStore: number;
-  };
   crossingChecks?: Array<{
     setId: number;
     count: number;
@@ -437,15 +414,10 @@ type ForkRanking = {
     setId: number;
     threshold: number;
     packageItemIds?: number[];
-    packageDeltaDps?: number;
-    bonusDps?: number;
-    bonusDpsNet?: number;
     sameGearDps?: number;
     sameGearSe?: number;
     belowNoise?: true;
     unmeasured?: string;
-    selfConfound?: { threshold: number; dps?: number };
-    breaks?: Array<{ setId: number; threshold: number }>;
   }>;
   brokenSetValues?: Array<{
     setId: number;
@@ -504,11 +476,8 @@ async function runScenario(scenario: Scenario): Promise<{
   }>("engine/seams/store.ts");
   const gearMod = await importForkUpgrades<{
     RecordedGearSource: new (data: {
-      fights: ReadonlyMap<string, unknown[]>;
       gear: ReadonlyMap<string, unknown>;
     }) => unknown;
-    characterFightKey: (c: unknown, spec: string) => string;
-    fightGearKey: (f: unknown) => string;
   }>("../testing/recorded_gear_source.ts");
   const itemsMod = await importForkUpgrades<{
     getItem: (id: number) => { setId?: number } | undefined;
@@ -527,21 +496,9 @@ async function runScenario(scenario: Scenario): Promise<{
   const loggedGear = {
     items: scenario.worn.map((w) => ({ id: w.id, slot: w.slot, gems: [] })),
     talentPointsByTree: [0, 45, 16] as [number, number, number],
-    provenance: {
-      reportCode: FERAL_SUMMARY.reportCode,
-      fightId: FERAL_SUMMARY.fightId,
-      sourceID: 1,
-    },
-  };
-  const fightRef = {
-    reportCode: FERAL_SUMMARY.reportCode,
-    fightId: FERAL_SUMMARY.fightId,
   };
   const gearSource = new gearMod.RecordedGearSource({
-    fights: new Map([
-      [gearMod.characterFightKey(FERAL_CHAR, "feral"), [FERAL_SUMMARY]],
-    ]),
-    gear: new Map([[gearMod.fightGearKey(fightRef), loggedGear]]),
+    gear: new Map([["feral", loggedGear]]),
   });
 
   const pool = scenario.pool.map((p) => ({
@@ -658,7 +615,6 @@ async function runScenario(scenario: Scenario): Promise<{
     character: FERAL_CHAR,
     spec: "feral",
     maxPhase: 5,
-    fight: fightRef,
     iterations: scenario.iterations ?? ITERATIONS,
     ...(scenario.seeds === "engine-default"
       ? {}
@@ -675,7 +631,6 @@ async function runScenario(scenario: Scenario): Promise<{
     epWeights: feralWeights,
     itemEp: await statsOnlyItemEp(feralWeights),
     pool,
-    ...(scenario.measureSetBonuses ? { measureSetBonuses: true } : {}),
     ...(scenario.setScreenMode
       ? { setScreenMode: scenario.setScreenMode }
       : {}),
@@ -723,15 +678,6 @@ function wornGear(filled: Partial<Record<SimOrderName, number>>): WornSpec[] {
   return SIM_ORDER.map((slot) => ({ id: filled[slot] ?? 0, slot }));
 }
 
-/** The Thunderheart pool candidates for the five slots this fixture uses. */
-const TH_POOL: PoolSpec[] = [
-  { itemId: THUNDERHEART.head, slot: "head" },
-  { itemId: THUNDERHEART.shoulder, slot: "shoulder" },
-  { itemId: THUNDERHEART.chest, slot: "chest" },
-  { itemId: THUNDERHEART.hands, slot: "hands" },
-  { itemId: THUNDERHEART.legs, slot: "legs" },
-];
-
 const near = (a: number, b: number, tol = 0.01): boolean =>
   Math.abs(a - b) <= tol;
 
@@ -742,15 +688,14 @@ function thRow(ranking: ForkRanking, itemId: number) {
 }
 
 /* ------------------------------------------------------------------ *
- * Tickets 476, 477, 478: every lost threshold, the solved B, the
- * inflation sign, the commit-break fallback and the owned-row guard.
+ * Tickets 476, 477, 478: every lost threshold and the solved B.
  * Every literal is derived by hand from the controlled model in
  * docs/set-bonus-fixture-derivations.md.
  * ------------------------------------------------------------------ */
 
 /**
- * The cutoff these cases pass the view. A bonus-gear ranking's figures are checked against
- * its bar, 5; a flag-off bonus at √2 × 5 ≈ 7.07 (ticket 623).
+ * The cutoff these cases pass the view: a future's same-gear value is checked
+ * against its bar, 5 (ticket 623).
  */
 const FLOOR = { absDps: 5 };
 
@@ -765,13 +710,6 @@ async function setPotentialModule(): Promise<SetPotentialMod> {
   return importForkUpgrades<SetPotentialMod>("engine/set-potential.ts");
 }
 
-/** Runs a scenario with the B flag off and on, for the sim-count invariant. */
-async function runOffOn(scenario: Omit<Scenario, "measureSetBonuses">) {
-  const off = await runScenario(scenario);
-  const on = await runScenario({ ...scenario, measureSetBonuses: true });
-  return { off, on };
-}
-
 function bsvDps(
   ranking: ForkRanking,
   setId: number,
@@ -782,26 +720,15 @@ function bsvDps(
   )?.dps;
 }
 
-function netOf(
-  ranking: ForkRanking,
-  setId: number,
-  threshold: number
-): number | undefined {
-  return (ranking.setBonuses ?? []).find(
-    (b) => b.setId === setId && b.threshold === threshold
-  )?.bonusDpsNet;
-}
-
 const brk = (b: { setId: number; threshold: number; dps?: number }) => ({
   setId: b.setId,
   threshold: b.threshold,
   dps: b.dps === undefined ? undefined : Math.round(b.dps),
 });
 
-const fut = (f: { threshold: number; piecesNeeded: number; dps?: number }) => ({
+const fut = (f: { threshold: number; piecesNeeded: number }) => ({
   threshold: f.threshold,
   piecesNeeded: f.piecesNeeded,
-  dps: f.dps === undefined ? undefined : Math.round(f.dps),
 });
 
 // Worn Malorne head, shoulder, chest, hands; Thunderheart and neutral
@@ -832,17 +759,15 @@ const TH_FOUR_IDS = [
 describe.skipIf(!forkPresent)("every lost set threshold (476-478)", () => {
   it("476-A: worn Malorne 4 — both thresholds measured, B_2 solved exactly", async () => {
     const view = await setPotentialModule();
-    const { off, on } = await runOffOn({
+    const run = await runScenario({
       worn: wornGear(MALORNE_4),
       pool: TH_OVER_MALORNE_POOL,
     });
-    const r = on.ranking;
+    const r = run.ranking;
     // B_4 from the worn = t vacate; B_2 solved from the 3-slot vacate, where
     // the naive Σs − Δ is B_2 − 2·B_4 = −100.
     expect(near(bsvDps(r, 640, 4)!, 70, 0.5)).toBe(true);
     expect(near(bsvDps(r, 640, 2)!, 40, 0.5)).toBe(true);
-    expect(near(netOf(r, 676, 2)!, 50, 0.5)).toBe(true);
-    expect(near(netOf(r, 676, 4)!, 80, 0.5)).toBe(true);
     for (const id of TH_FOUR_IDS) {
       const row = thRow(r, id);
       expect(near(row.deltaDps, 30, 0.5)).toBe(true);
@@ -850,26 +775,24 @@ describe.skipIf(!forkPresent)("every lost set threshold (476-478)", () => {
       expect((ctx.singleBreaks ?? []).map(brk)).toEqual([
         { setId: 640, threshold: 4, dps: 70 },
       ]);
-      expect((ctx.commitBreaks ?? []).map(brk)).toEqual([
-        { setId: 640, threshold: 2, dps: 40 },
-      ]);
-      // K5: count 3 has no model bonus, so it is a within-noise future.
       expect((ctx.futureBonuses ?? []).map(fut)).toEqual([
-        { threshold: 2, piecesNeeded: 2, dps: 50 },
-        { threshold: 3, piecesNeeded: 3, dps: undefined },
-        { threshold: 4, piecesNeeded: 4, dps: 80 },
+        { threshold: 2, piecesNeeded: 2 },
+        { threshold: 3, piecesNeeded: 3 },
+        { threshold: 4, piecesNeeded: 4 },
       ]);
-      // 502: each row shows the whole 4pc swap, 30 + 390 = pkgΔ4 420.
+      // 502: each row shows the whole 4pc swap, its 4pc gear's sim 420 less
+      // its single 30.
       expect(near(view.rankableSetPotential(row, FLOOR), 390, 0.5)).toBe(true);
     }
-    // One ladder rung per worn Malorne piece (4), two check sims for each of
-    // the counts 2, 3 and 4 (tickets 511 and 512), and the bonus gears no
-    // package covers: every pair but the 2pc package, since each row's three
-    // 2pc partner sets are close calls (K5S).
+    // The baseline and the eight singles; one ladder rung per worn Malorne
+    // piece (4); two check sims for each of the counts 2, 3 and 4 (tickets
+    // 511 and 512); seven bonus gears: the six Thunderheart pairs, since each
+    // row's three 2pc partner sets are close calls (K5S), and the one 4pc
+    // gear all four rows share.
     // K6B: three bonus-off sims, one per distinct gear before a 4pc increment
     // that newly loses Malorne 2pc (Gauntlets + Cover, shared by those two
     // rows; Gauntlets + Chestguard; Gauntlets + Pauldrons).
-    expect(on.runCount - off.runCount).toBe(4 + 6 + 5 + 3);
+    expect(run.runCount).toBe(1 + 8 + 4 + 6 + 7 + 3);
     // C31 / ADR-0034: rows are not additive. Each row shows the whole swap;
     // four rows sum to 1560.
     const rows = TH_FOUR_IDS.map((id) => thRow(r, id));
@@ -880,27 +803,18 @@ describe.skipIf(!forkPresent)("every lost set threshold (476-478)", () => {
     expect(near(fullSum, 1560, 2)).toBe(true);
   });
 
-  it("476-B: worn Malorne 5 — both thresholds lost by the package, net4 sign fixed", async () => {
+  it("476-B: worn Malorne 5 — both thresholds solved, and the row credited past both breaks", async () => {
     const view = await setPotentialModule();
     const { ranking: r } = await runScenario({
       worn: wornGear({ ...MALORNE_4, legs: MALORNE.legs }),
       pool: TH_OVER_MALORNE_POOL,
-      measureSetBonuses: true,
     });
     // Naive Σs − Δ for (640,2) is B_2 + B_4 = 110.
     expect(near(bsvDps(r, 640, 4)!, 70, 0.5)).toBe(true);
     expect(near(bsvDps(r, 640, 2)!, 40, 0.5)).toBe(true);
-    expect(near(netOf(r, 676, 2)!, 50, 0.5)).toBe(true);
-    // The pre-476 correction gives 180; every-threshold with the old sign
-    // gives 220.
-    expect(near(netOf(r, 676, 4)!, 80, 0.5)).toBe(true);
     const row = thRow(r, THUNDERHEART.head);
     expect(near(row.deltaDps, 100, 0.5)).toBe(true);
     expect(row.setContext?.singleBreaks ?? []).toEqual([]);
-    expect((row.setContext?.commitBreaks ?? []).map(brk)).toEqual([
-      { setId: 640, threshold: 4, dps: 70 },
-      { setId: 640, threshold: 2, dps: 40 },
-    ]);
     // 502: 50 + 100 − 70, then + 80 + 200 − 40.
     expect(near(view.rankableSetPotential(row, FLOOR), 320, 0.5)).toBe(true);
   });
@@ -908,9 +822,9 @@ describe.skipIf(!forkPresent)("every lost set threshold (476-478)", () => {
 
 /* ------------------------------------------------------------------ *
  * Tickets 490-493: breaks charged along each future's own path, one
- * credited bonus chosen on full values, the "not counted" rule, and the
- * worn-1 4pc recovered with one pair sim. Every literal is derived by hand
- * from the controlled model in docs/set-bonus-fixture-derivations.md.
+ * credited bonus chosen on full values, and the "not counted" rule. Every
+ * literal is derived by hand from the controlled model in
+ * docs/set-bonus-fixture-derivations.md.
  * ------------------------------------------------------------------ */
 
 /** Item values with the given set pieces at the Thunderheart value (100). */
@@ -921,7 +835,6 @@ function withSetValues(ids: readonly number[]): Map<number, number> {
 const futB = (f: {
   threshold: number;
   piecesNeeded: number;
-  dps?: number;
   breaks?: Array<{ setId: number; threshold: number; dps?: number }>;
 }) => ({ ...fut(f), breaks: (f.breaks ?? []).map(brk) });
 
@@ -935,26 +848,6 @@ function bonusOf(ranking: ForkRanking, setId: number, threshold: number) {
 }
 
 type SubLineMod = SetPotentialMod & {
-  setPotentialCredit: (ctx: unknown, cutoff: { absDps: number }) => number;
-  setCreditUnmeasured: (ctx: unknown) => boolean;
-  setPotentialTerms: (
-    ctx: unknown,
-    cutoff: { absDps: number }
-  ) => {
-    credit: number;
-    creditedThreshold: number;
-    terms: Array<
-      | {
-          kind: "bonus";
-          setName: string;
-          threshold: number;
-          worn: number;
-          dps: number;
-        }
-      | { kind: "piece"; itemId: number; name: string; dps: number }
-      | { kind: "break"; setName: string; threshold: number; dps: number }
-    >;
-  };
   setBonusSubLine: (
     ctx: unknown,
     on: boolean
@@ -966,20 +859,19 @@ const setPool = (set: Readonly<Partial<Record<PoolSpec["slot"], number>>>) =>
   );
 
 /* ------------------------------------------------------------------ *
- * Targeted engine review of 2026-09-25 (findings A1, A2, A4): a 492 pair
- * that breaks another worn set only together, the worn-1 4pc with no
- * usable pair, and a lower B that needs an unmeasured higher B. Every
- * literal is derived by hand in docs/set-bonus-fixture-derivations.md. The
- * A2 case (492-N) now lives in the fork's
- * `ui/features/upgrades/model/rank_set_unmeasured_breaks.test.ts`.
+ * Targeted engine review of 2026-09-25 (findings A1, A2, A4): pieces that
+ * break another worn set only together, and a lower B that needs an
+ * unmeasured higher B. Every literal is derived by hand in
+ * docs/set-bonus-fixture-derivations.md. The A2 case (492-N) now lives in the
+ * fork's `ui/features/upgrades/model/rank_set_unmeasured_breaks.test.ts`.
  * ------------------------------------------------------------------ */
 
 describe.skipIf(!forkPresent)("engine review fixes (A1, A2, A4)", () => {
-  it("492-J: a pair that breaks a worn set only together is not used for B2", async () => {
+  it("492-J: pieces that break a worn set only together charge that break to the future that adds them", async () => {
     const view = await importForkUpgrades<SubLineMod>(
       "engine/set-potential.ts"
     );
-    const { off, on } = await runOffOn({
+    const run = await runScenario({
       worn: wornGear({
         hands: THUNDERHEART.hands,
         head: MALORNE.head,
@@ -996,24 +888,20 @@ describe.skipIf(!forkPresent)("engine review fixes (A1, A2, A4)", () => {
         { itemId: NEUTRAL.chest[0], slot: "chest" },
       ],
     });
-    const r = on.ranking;
+    const r = run.ranking;
     expect(near(r.baseline.dps, 3140, 0.5)).toBe(true);
     const th4 = bonusOf(r, 676, 4);
     expect(sortedIds(th4?.packageItemIds)).toEqual([31039, 31042, 31044]);
-    // Head + chest together take Malorne 3 -> 1; head + legs keep it at 2.
-    expect(th4!.selfConfound?.threshold).toBe(2);
-    expect(near(th4!.selfConfound?.dps ?? NaN, 50, 0.5)).toBe(true);
-    expect(near(th4!.bonusDps!, 40, 0.5)).toBe(true);
     expect(near(bsvDps(r, 640, 2)!, 40, 0.5)).toBe(true);
-    expect(near(th4!.bonusDpsNet!, 80, 0.5)).toBe(true);
-    // Three ladder rungs (Malorne worn 3; Thunderheart worn 1 has no
-    // ladder), the crossing check's two sims, and two check sims for each of
-    // the counts 3, 4 and 5. The 2pc is one piece at worn 1, so it is not
-    // measured and has no check. Three bonus gears no package covers: every
-    // 4pc partner set ties, so each is a close call (K5S).
+    // The baseline and the seven singles; three ladder rungs (Malorne worn 3;
+    // Thunderheart worn 1 has no ladder), the crossing check's two sims, and
+    // two check sims for each of the counts 3, 4 and 5. The 2pc is one piece
+    // at worn 1, so it is not measured and has no check. Four bonus gears,
+    // the worn Gauntlets with each three of the four candidates: every 4pc
+    // partner set ties, so each is a close call (K5S).
     // K6B: four bonus-off sims, because each row's 4pc increment newly loses
     // Malorne 2pc from its own single swap, a different gear before each.
-    expect(on.runCount - off.runCount).toBe(3 + 2 + 6 + 3 + 4);
+    expect(run.runCount).toBe(1 + 7 + 3 + 2 + 6 + 4 + 4);
     for (const id of [
       THUNDERHEART.head,
       THUNDERHEART.shoulder,
@@ -1022,18 +910,18 @@ describe.skipIf(!forkPresent)("engine review fixes (A1, A2, A4)", () => {
     ]) {
       const row = thRow(r, id);
       expect(near(row.deltaDps, 150, 0.5)).toBe(true);
+      // Any three of the four candidates replace at least two worn Malorne
+      // pieces, so every 4pc gear breaks the Malorne 2pc each single keeps.
       expect((row.setContext?.futureBonuses ?? []).map(futB)).toEqual([
-        { threshold: 3, piecesNeeded: 2, dps: undefined, breaks: [] },
+        { threshold: 3, piecesNeeded: 2, breaks: [] },
         {
           threshold: 4,
           piecesNeeded: 3,
-          dps: 80,
           breaks: [{ setId: 640, threshold: 2, dps: 40 }],
         },
-        { threshold: 5, piecesNeeded: 4, dps: undefined, breaks: [] },
+        { threshold: 5, piecesNeeded: 4, breaks: [] },
       ]);
-      // 502: 80 + two other pieces at 150 − 50 = 100 each − 40. K5: the
-      // credited gear's sim, 3530 − 3140 = 390, less the row's 150.
+      // K5: the credited gear's sim, 3530 − 3140 = 390, less the row's 150.
       expect(near(view.rankableSetPotential(row, FLOOR), 240, 0.5)).toBe(true);
     }
   });
@@ -1047,7 +935,7 @@ describe.skipIf(!forkPresent)("engine review fixes (A1, A2, A4)", () => {
     // ticket 512 this case pinned the vacate's dependent-unmeasured rule;
     // the ladder has no dependency between counts, so a failed sim is the
     // way a break is left unmeasured now.
-    const { off, on } = await runOffOn({
+    const run = await runScenario({
       worn: wornGear(MALORNE_4),
       pool: [
         { itemId: THUNDERHEART.head, slot: "head" },
@@ -1059,7 +947,7 @@ describe.skipIf(!forkPresent)("engine review fixes (A1, A2, A4)", () => {
       ],
       failWhen: (ids) => ids.includes(SET_KEPT_OFFSET + MALORNE.hands),
     });
-    const r = on.ranking;
+    const r = run.ranking;
     const bsv = (threshold: number) =>
       (r.brokenSetValues ?? []).find(
         (b) => b.setId === 640 && b.threshold === threshold
@@ -1079,13 +967,11 @@ describe.skipIf(!forkPresent)("engine review fixes (A1, A2, A4)", () => {
     ]);
     // Ticket 863: the failed rung's error reaches the player.
     expect(setSkipLines(r)).toEqual([wornSetFailedLine]);
-    // Four ladder rungs (one fails) and two check sims for each of the
-    // Thunderheart counts 2, 3 and 4 (tickets 511 and 512). No bonus gear:
-    // every partner choice needs the unmeasured (640, 4) (K5, W-Z1).
-    expect(on.runCount - off.runCount).toBe(4 + 6);
-    expect(r.bonusGearSims?.gears).toBe(0);
-    expect(netOf(r, 676, 2)).toBeUndefined();
-    expect(netOf(r, 676, 4)).toBeUndefined();
+    // The baseline and the six singles; four ladder rungs (one fails) and two
+    // check sims for each of the Thunderheart counts 2, 3 and 4 (tickets 511
+    // and 512). No bonus gear: every partner choice needs the unmeasured
+    // (640, 4) (K5, W-Z1).
+    expect(run.runCount).toBe(1 + 6 + 4 + 6);
     for (const id of TH_FOUR_IDS) {
       const row = thRow(r, id);
       expect(near(row.deltaDps, 30, 0.5)).toBe(true);
@@ -1094,9 +980,9 @@ describe.skipIf(!forkPresent)("engine review fixes (A1, A2, A4)", () => {
       ]);
       const futures = row.setContext?.futureBonuses ?? [];
       expect(futures.map(fut)).toEqual([
-        { threshold: 2, piecesNeeded: 2, dps: undefined },
-        { threshold: 3, piecesNeeded: 3, dps: undefined },
-        { threshold: 4, piecesNeeded: 4, dps: undefined },
+        { threshold: 2, piecesNeeded: 2 },
+        { threshold: 3, piecesNeeded: 3 },
+        { threshold: 4, piecesNeeded: 4 },
       ]);
       expect(
         futures.map((f) => [f.threshold, f.partnerUnmeasured ?? null])
@@ -1121,7 +1007,6 @@ describe.skipIf(!forkPresent)("engine review fixes (A1, A2, A4)", () => {
     const { ranking: r } = await runScenario({
       worn: wornGear(MALORNE_4),
       pool: TH_OVER_MALORNE_POOL,
-      measureSetBonuses: true,
       failWhen: (ids) =>
         (ids.includes(COPY_OFFSET + MALORNE.shoulder) &&
           ids.includes(COPY_OFFSET + MALORNE.chest) &&
@@ -1153,7 +1038,6 @@ describe.skipIf(!forkPresent)("engine review fixes (A1, A2, A4)", () => {
       { itemId: NEUTRAL.chest[0], slot: "chest" },
       { itemId: NEUTRAL.hands[0], slot: "hands" },
     ],
-    measureSetBonuses: true,
     reportsSetBonuses: true,
     failWhen: (ids) =>
       ids.includes(SET_KEPT_OFFSET + MALORNE.chest) &&
@@ -1169,7 +1053,6 @@ describe.skipIf(!forkPresent)("engine review fixes (A1, A2, A4)", () => {
       const ctx = row.setContext;
       for (const b of [
         ...(ctx?.singleBreaks ?? []),
-        ...(ctx?.commitBreaks ?? []),
         ...(ctx?.futureBonuses ?? []).flatMap((f) => f.breaks ?? []),
       ]) {
         if (b.setId === 640) counts.add(b.threshold);
@@ -1197,42 +1080,23 @@ describe.skipIf(!forkPresent)("engine review fixes (A1, A2, A4)", () => {
   });
 });
 
-describe.skipIf(!forkPresent)("other set pieces' own stats (502)", () => {
-  it("502-C: a path piece's own stats are its single plus what it breaks alone, less a 2pc it crosses alone", async () => {
-    // Worn 1: each other piece crosses the Thunderheart 2pc alone.
-    const worn1 = await runScenario({
-      worn: wornGear({ hands: THUNDERHEART.hands }),
-      pool: TH_POOL.filter((p) => p.slot !== "hands"),
-    });
-    const head1 = thRow(worn1.ranking, THUNDERHEART.head);
-    const f4 = head1.setContext?.futureBonuses ?? [];
-    expect(f4.map((f) => f.threshold)).toEqual([4]);
-    expect((f4[0]?.pieces ?? []).map((p) => p.itemId)).toEqual([
-      THUNDERHEART.chest,
-      THUNDERHEART.legs,
-    ]);
-    expect((f4[0]?.pieces ?? []).map((p) => p.name)).toEqual([
-      `item ${THUNDERHEART.chest}`,
-      `item ${THUNDERHEART.legs}`,
-    ]);
-    for (const p of f4[0]?.pieces ?? [])
-      expect(near(p.dps ?? NaN, 100, 0.5)).toBe(true);
-
-    // Worn break: each other Thunderheart piece breaks Malorne 4pc alone.
+describe.skipIf(!forkPresent)("a future's pieces (502)", () => {
+  it("502-C: an eligible future's pieces are its partner choice in slot order, with their pool names", async () => {
+    // Each other Thunderheart piece breaks Malorne 4pc alone.
     const { ranking: r } = await runScenario({
       worn: wornGear(MALORNE_4),
       pool: TH_OVER_MALORNE_POOL,
-      measureSetBonuses: true,
     });
-    // K5: with the flag the ranking is a bonus-gear ranking, so each eligible
-    // future's pieces are its partner choice, in slot order, and carry no
-    // own-stat figure (the credited gear's sim holds them); count 3 is below the
-    // check and has none.
+    // K5: each eligible future's pieces are its partner choice, in slot
+    // order; count 3 is below the check and has none.
     const hands = thRow(r, THUNDERHEART.hands);
     const future = hands.setContext?.futureBonuses ?? [];
     expect(future.map((f) => f.threshold)).toEqual([2, 3, 4]);
     expect((future[0]?.pieces ?? []).map((p) => p.itemId)).toEqual([
       THUNDERHEART.head,
+    ]);
+    expect((future[0]?.pieces ?? []).map((p) => p.name)).toEqual([
+      `item ${THUNDERHEART.head}`,
     ]);
     expect(future[1]?.pieces).toBeUndefined();
     expect((future[2]?.pieces ?? []).map((p) => p.itemId)).toEqual([
@@ -1240,14 +1104,11 @@ describe.skipIf(!forkPresent)("other set pieces' own stats (502)", () => {
       THUNDERHEART.shoulder,
       THUNDERHEART.chest,
     ]);
-    for (const f of future)
-      for (const p of f.pieces ?? []) expect(p.dps).toBeUndefined();
   });
 });
 
 /* ------------------------------------------------------------------ *
- * Ticket 512: set breaks with no list. Under the flag the break side
- * measures every count of every worn set with the ladder and charges a
+ * Ticket 512: set breaks with no list. The break side measures every count of every worn set with the ladder and charges a
  * count only when it clears the noise check. Each case stands for a kind
  * of situation; its set is the example. Every literal is derived by hand
  * in docs/set-bonus-fixture-derivations.md, "Ticket 512".
@@ -1281,7 +1142,6 @@ function rowBreaksOf(
   const ctx = row.setContext;
   return [
     ...(ctx?.singleBreaks ?? []),
-    ...(ctx?.commitBreaks ?? []),
     ...(ctx?.futureBonuses ?? []).flatMap((f) => f.breaks ?? []),
   ].filter((b) => b.setId === setId);
 }
@@ -1296,7 +1156,6 @@ describe.skipIf(!forkPresent)("set breaks with no list (512)", () => {
     const five = await runScenario({
       worn: wornGear({ ...MALORNE_4, legs: MALORNE.legs }),
       pool: TH_OVER_MALORNE_POOL,
-      measureSetBonuses: true,
     });
     expect(wornSetCountsOf(five.ranking, 640)).toEqual([
       [2, 40, true],
@@ -1326,7 +1185,6 @@ describe.skipIf(!forkPresent)("set breaks with no list (512)", () => {
       ],
       itemValue: withSetValues([MALORNE.chest]),
       setBonuses: { ...SET_BONUSES, 659: { b2: 30, b4: 20 } },
-      measureSetBonuses: true,
     });
     expect(wornSetCountsOf(three.ranking, 659)).toEqual([
       [2, 30, true],
@@ -1340,7 +1198,6 @@ describe.skipIf(!forkPresent)("set breaks with no list (512)", () => {
     const none = await runScenario({
       worn: wornGear(PRIMAL_INTENT),
       pool: [{ itemId: THUNDERHEART.chest, slot: "chest" }],
-      measureSetBonuses: true,
     });
     expect(wornSetCountsOf(none.ranking, 619)).toEqual([
       [2, 0, false],
@@ -1354,25 +1211,15 @@ describe.skipIf(!forkPresent)("set breaks with no list (512)", () => {
 });
 
 /* ------------------------------------------------------------------ *
- * Ticket 511, K5: set rows valued by simmed gear (option A). With the
- * flag, the gain side tries every count the pool reaches with no list, the
- * check runs before the package sim, and a row is credited from the sim of
- * its credited gear: the current gear plus the row plus the partner pieces
+ * Ticket 511, K5: set rows valued by simmed gear (option A). The gain side
+ * tries every count the pool reaches with no list, and a row is credited
+ * from the sim of its credited gear: the current gear plus the row plus the
+ * partner pieces
  * `choosePartners` picks. Each case stands for a kind of situation; its
  * set is the example. Every literal is derived by hand in
  * docs/set-bonus-fixture-derivations.md, "Ticket 511: set rows valued by
  * simmed gear".
  * ------------------------------------------------------------------ */
-
-type OutcomeTerm = {
-  kind: "outcome";
-  threshold: number;
-  setName: string;
-  pieces: Array<{ itemId: number; name: string }>;
-  broken: Array<{ setId: number; threshold: number; dps?: number }>;
-  bonusGearDps: number;
-  isCredited: boolean;
-};
 
 /** One increment of the "increments that add up" popover (K6). */
 type IncrementTerm = {
@@ -1386,25 +1233,10 @@ type IncrementTerm = {
 };
 
 type BonusGearViewMod = SetPotentialMod & {
-  setPotentialTerms: (
-    ctx: unknown,
-    cutoff: { absDps: number }
-  ) => {
-    credit: number;
-    creditedThreshold: number;
-    terms: Array<OutcomeTerm | { kind: "bonus" | "piece" | "break" }>;
-  };
   setPotentialIncrements: (
     ctx: unknown,
     cutoff: { absDps: number }
   ) => IncrementTerm[] | null;
-  setCreditUnmeasured: (ctx: unknown) => boolean;
-  setBonusSubLine: (
-    ctx: unknown,
-    on: boolean
-  ) => "not_counted" | "hover_hint" | null;
-  crossingLabelCount: (ctx: unknown) => number | null;
-  canBeCredited: (future: unknown, cutoff: { absDps: number }) => boolean;
 };
 
 async function bonusGearView(): Promise<BonusGearViewMod> {
@@ -1469,20 +1301,8 @@ type BonusOffFields = {
   bonusOff?: Array<{ setId: number; threshold: number }>;
 };
 
-type SetBonusOffSims = {
-  gears: number;
-  simmed: number;
-  fromStore: number;
-  failedGears: number;
-  skippedIncrements: number;
-  beforeInStore: number;
-};
-
 const bonusOffOf = (row: ForkRanking["items"][number], threshold: number) =>
   futureOf(row, threshold) as BonusOffFields | undefined;
-
-const bonusOffSimsOf = (ranking: ForkRanking) =>
-  (ranking as { setBonusOffSims?: SetBonusOffSims }).setBonusOffSims;
 
 const nineOrNull = (v: number | undefined) =>
   v === undefined ? null : Number(v.toFixed(9));
@@ -1549,7 +1369,6 @@ const L2_SCENARIO: Scenario = {
     [THUNDERHEART.chest, 20],
     [THUNDERHEART.legs, 10],
   ]),
-  measureSetBonuses: true,
 };
 
 describe.skipIf(!forkPresent)(
@@ -1606,14 +1425,19 @@ describe.skipIf(!forkPresent)(
           ],
         ]);
       }
-      expect(bonusOffSimsOf(r)).toEqual({
-        gears: 4,
-        simmed: 4,
-        fromStore: 0,
-        failedGears: 0,
-        skippedIncrements: 0,
-        beforeInStore: 4,
-      });
+      // One bonus-off sim for each of the four rows: Thunderheart gear with
+      // set-less copies of the Malorne pieces its increment replaces. The
+      // worn-set ladder's copies come without Thunderheart.
+      const malorneCopies = new Set<number>(
+        Object.values(MALORNE).map((id) => COPY_OFFSET + id)
+      );
+      const thunderheart = new Set<number>(Object.values(THUNDERHEART));
+      const bonusOffSims = run.calls.filter(
+        (ids) =>
+          ids.some((id) => malorneCopies.has(id)) &&
+          ids.some((id) => thunderheart.has(id))
+      );
+      expect(bonusOffSims).toHaveLength(4);
       // The Leggings row's request: head, shoulder and chest are copies, the
       // Malorne hands stays real.
       expect(run.calls).toContainEqual(
@@ -1785,7 +1609,6 @@ describe.skipIf(!forkPresent)(
           ],
           itemValue: values,
           setBonuses: SWEEP_BONUSES,
-          measureSetBonuses: true,
         });
         // At k = 0 the engine drops both head candidates (Malorne 29098,
         // Nordrassil 30228); the ranking's substitutions say gem repair found
@@ -1869,7 +1692,6 @@ describe.skipIf(!forkPresent)(
         { itemId: THUNDERHEART.chest, slot: "chest" },
         { itemId: THUNDERHEART.hands, slot: "hands" },
       ],
-      measureSetBonuses: true,
       databaseWithout: [MALORNE.hands],
     };
 
