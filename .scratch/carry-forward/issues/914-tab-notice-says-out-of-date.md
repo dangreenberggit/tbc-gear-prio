@@ -27,3 +27,7 @@ goes away when they match again (`ui/features/upgrades/hooks/useRunStale.ts:14`,
   `3-out-of-date.mp4`.
 - The PR branches `upgrades-tab-pr` and `upgrades-tab-pr-clean` on
   dangreenberggit/tbc-new carry the change.
+
+Merged to `dev` 2026-12-10 in 17a2a5b6 (fork 7fa8e7f60 on
+`feat/upgrades-tab-react`, pushed to origin), reviewed in
+`docs/reviews/fix-914-notice-wording.md`. The PR branches are still to do.
