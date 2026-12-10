@@ -413,7 +413,7 @@ type ForkRanking = {
   setBonuses?: Array<{
     setId: number;
     threshold: number;
-    packageItemIds?: number[];
+    addedPieceIds?: number[];
     sameGearDps?: number;
     sameGearSe?: number;
     belowNoise?: true;
@@ -891,7 +891,7 @@ describe.skipIf(!forkPresent)("engine review fixes (A1, A2, A4)", () => {
     const r = run.ranking;
     expect(near(r.baseline.dps, 3140, 0.5)).toBe(true);
     const th4 = bonusOf(r, 676, 4);
-    expect(sortedIds(th4?.packageItemIds)).toEqual([31039, 31042, 31044]);
+    expect(sortedIds(th4?.addedPieceIds)).toEqual([31039, 31042, 31044]);
     expect(near(bsvDps(r, 640, 2)!, 40, 0.5)).toBe(true);
     // The baseline and the seven singles; three ladder rungs (Malorne worn 3;
     // Thunderheart worn 1 has no ladder), the crossing check's two sims, and
@@ -1273,7 +1273,7 @@ type OnScreen = {
     setId: number;
     worn: number;
     reach: number;
-    packageItemIds: number[];
+    addedPieceIds: number[];
     pair: { dps?: number; pairedSe?: number };
     bestStats?: number;
     measure?: number;
