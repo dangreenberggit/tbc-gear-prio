@@ -1,4 +1,4 @@
-Status: open
+Status: closed
 Type: task
 Origin: owner, 2026-12-10, in chat: ""out of date" is poor wording. the issue isn't the date, it's that the simmed results don't match new settings"; then "q4: yes thats good" (the text below) and "q3: ok" (retake `stale.png` for the PR)
 Blocks: none
@@ -30,4 +30,12 @@ goes away when they match again (`ui/features/upgrades/hooks/useRunStale.ts:14`,
 
 Merged to `dev` 2026-12-10 in 17a2a5b6 (fork 7fa8e7f60 on
 `feat/upgrades-tab-react`, pushed to origin), reviewed in
-`docs/reviews/fix-914-notice-wording.md`. The PR branches are still to do.
+`docs/reviews/fix-914-notice-wording.md`.
+
+Closed 2026-12-10: both PR branches on dangreenberggit/tbc-new carry the new
+text, pushed as `upgrades-tab-pr` 8c13e68d8 (feat merged in, no conflicts) and
+`upgrades-tab-pr-clean` 376e7f080 (rebuilt; only commit 1's locale line
+changed). Report:
+`.scratch/agent-reports/2026-12-10-general-task-pr-rebuild-after-914.md`.
+
+Verified by: tbc-new-fork@376e7f080; `git -C vendor/tbc-new-fork show upgrades-tab-pr-clean:assets/locales/en/upgrades.json | grep -n '"stale"'`; `docs/reviews/fix-914-notice-wording.md`
