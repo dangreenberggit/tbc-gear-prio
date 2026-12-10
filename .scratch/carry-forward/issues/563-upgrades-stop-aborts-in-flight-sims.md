@@ -1,4 +1,4 @@
-Status: open
+Status: closed
 Type: task
 Origin: stage 558-p2-results-parity, plan step 17 (`.scratch/stage-gate/558-p2-results-parity/plan.md`, gitignored, owner's checkout); carried from ticket 559
 Blocks: none
@@ -68,3 +68,15 @@ From `docs/reviews/feat-upstream-react-port.md`, round 1, A4. At fork `43e3963d`
 - `StopRefusedSim`: `sim-calls.ts:80`.
 
 The set-phase sites were not re-located. The fork's `Progress` type (`rank-types.ts:40-47`) has no doc comment at fork `58ea00480` or at `1106ffd09`, so the fork half of the 2026-10-07 note no longer applies; this repo's `packages/core/src/rank.ts:187` still has the sentence.
+
+**2026-12-09, closed** on `fix/563-stop-cancels-sims` (main `aa467d1b`,
+fork `8ab163713`), merged to `dev`. Stop now cancels the sims in flight and
+starts no new ones. In the browser the dialog closed 7.8 s (ret) and 18.1 s
+and 18.3 s (feral) after Stop before the change, and 7.4–7.5 s (ret) and
+15.1–15.2 s (feral) after it
+(`.scratch/stage-gate/563-stop-cancels-sims/build-check.md:13` and `:127`,
+gitignored, owner's checkout). The rest of the wait is wowsims' 1 µs sleep at
+`sim/core/sim.go:341`, which ticket 913 tracks. The owner chose to fix that
+in a separate wowsims PR.
+
+Verified by: `docs/reviews/fix-563-stop-cancels-sims.md`; tbc-new-fork@8ab163713; tbc-gear-prio@aa467d1b
