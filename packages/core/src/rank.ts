@@ -184,7 +184,8 @@ export type Progress =
    * The first total is a budget: it counts replicas for up to
    * `PAIRED_REPLICATE_TOP_N` rows before the run knows how many rows clear
    * the cutoff. The first `simming` after `ranking` repeats `done` with the
-   * exact total, and the run ends on `done === total` (ticket 566).
+   * exact total, and a run that is not stopped ends on `done === total`
+   * (ticket 566).
    */
   | {
       stage: "simming";

@@ -28,6 +28,7 @@ function parseArgs(argv) {
     presetTab: undefined,
     preset: undefined,
     rows: 5,
+    runs: 1,
     timeoutMs: 120000,
   };
   const keys = {
@@ -36,6 +37,7 @@ function parseArgs(argv) {
     "--preset-tab": "presetTab",
     "--preset": "preset",
     "--rows": "rows",
+    "--runs": "runs",
     "--timeout-ms": "timeoutMs",
   };
   for (let i = 0; i < argv.length; i++) {
@@ -44,9 +46,12 @@ function parseArgs(argv) {
     out[key] = argv[++i];
   }
   out.rows = Number(out.rows);
+  out.runs = Number(out.runs);
   out.timeoutMs = Number(out.timeoutMs);
   if (!Number.isInteger(out.rows) || out.rows < 1)
     throw new Error("--rows must be a positive integer");
+  if (!Number.isInteger(out.runs) || out.runs < 1)
+    throw new Error("--runs must be a positive integer");
   if ((out.presetTab === undefined) !== (out.preset === undefined))
     throw new Error("give --preset-tab and --preset together");
   return out;
@@ -111,17 +116,22 @@ const installErrorHooksExpression = `(() => {
 })()`;
 
 // One in-page script: click Run, poll every ${POLL_MS} ms, press Stop at `rows`
-// landed rows, read the dialog's message until it closes, then read what is kept.
-// Times are ms from the Run click (performance.now()).
+// landed rows, record the dialog's message until it closes, then read what is
+// kept. The message is recorded by a MutationObserver, since a fast Stop can
+// change and close the dialog between two polls. Times are ms from the Run
+// click (performance.now()).
 const runAndStopExpression = (rows, timeoutMs) => `(async () => {
 	const POLL = ${POLL_MS};
 	const sleep = ms => new Promise(r => setTimeout(r, ms));
 	const q = s => document.querySelector(s);
 	const runBtn = q('[data-testid="upgrades-run-button"]');
 	if (!runBtn || runBtn.disabled) return { error: 'the Run button is missing or disabled' };
+	const errorsBefore = (window.__stopCheckErrors ?? []).length;
 	const t0 = performance.now();
 	const at = () => Math.round(performance.now() - t0);
 	runBtn.click();
+	// A later pass starts with the last pass's rows on the page; they go once the run's dialog opens.
+	while (!q('[data-testid="upgrades-run-progress"]') && performance.now() - t0 < 5000) await sleep(POLL);
 	${ROW_HELPERS}
 	// While the run is in flight its table is the only one on the page, so the page's row count is the rows
 	// landed. Only the rows in view are rendered, so the landed rows are read by scrolling (collectRows). A row
@@ -142,6 +152,13 @@ const runAndStopExpression = (rows, timeoutMs) => `(async () => {
 	const timeline = [];
 	let last = -1;
 	let atClick;
+	const messages = [];
+	const recordMessage = () => {
+		if (!q('[data-testid="upgrades-run-progress"]')) return;
+		const text = q('[data-testid="progress-tracker-modal-message"]')?.textContent.trim() ?? '';
+		if (messages.at(-1)?.text !== text) messages.push({ t: at(), text });
+	};
+	const observer = new MutationObserver(recordMessage);
 	while (performance.now() - t0 < ${timeoutMs}) {
 		const landed = documentRowCount();
 		if (landed !== last) { last = landed; timeline.push([at(), last]); }
@@ -156,6 +173,8 @@ const runAndStopExpression = (rows, timeoutMs) => `(async () => {
 				nonOwned: read.rows.filter(r => !r.owned).length,
 				names: read.rows.map(r => r.name),
 			};
+			recordMessage();
+			observer.observe(document.body, { subtree: true, childList: true, characterData: true });
 			cancel.click();
 			break;
 		}
@@ -163,17 +182,15 @@ const runAndStopExpression = (rows, timeoutMs) => `(async () => {
 		await sleep(POLL);
 	}
 	if (!atClick) return { error: 'fewer than ' + ${rows} + ' rows in ' + ${timeoutMs} + ' ms', timeline };
-	const messages = [];
 	let closedAt;
 	while (performance.now() - t0 < ${timeoutMs} * 2) {
 		const dialog = q('[data-testid="upgrades-run-progress"]');
 		if (!dialog) { closedAt = at(); break; }
-		const text = q('[data-testid="progress-tracker-modal-message"]')?.textContent.trim() ?? '';
-		if (messages.at(-1)?.text !== text) messages.push({ t: at(), text });
 		const landed = documentRowCount();
 		if (landed !== last) { last = landed; timeline.push([at(), last]); }
 		await sleep(POLL);
 	}
+	observer.disconnect();
 	if (closedAt === undefined) return { error: 'the progress dialog never closed after Stop', atClick, messages, timeline };
 	await sleep(500);
 	const pane = q('[id^="upgrades-pane-"][data-testid="tab-pane"]:not([inert])');
@@ -194,9 +211,46 @@ const runAndStopExpression = (rows, timeoutMs) => `(async () => {
 		rowsKept: mainTableRows + groupCount,
 		baselineSummary: q('[data-testid="upgrades-baseline-summary"]')?.textContent.trim() ?? null,
 		errorLine: q('[data-testid="upgrades-status-alert"]')?.textContent.trim() || null,
-		consoleErrors: window.__stopCheckErrors ?? [],
+		consoleErrors: (window.__stopCheckErrors ?? []).slice(errorsBefore),
 	};
 })()`;
+
+/** One pass's five checks, printed, and its part of the JSON record. */
+function checkPass(r, texts) {
+  const stoppingShown = r.messages.find((m) => m.text.includes(texts.stopping));
+  const checks = {
+    stoppedPartial: new RegExp(texts.stoppedPartial).test(
+      r.baselineSummary ?? ""
+    ),
+    stoppingShownInDialog: stoppingShown !== undefined,
+    rowsKeptAtLeastNonOwnedAtClick: r.rowsKept >= r.atClick.nonOwned,
+    noErrorLine: r.errorLine === null,
+    noConsoleError: r.consoleErrors.length === 0,
+  };
+  console.log(
+    `rows at Stop ${r.atClick.rows} (non-owned ${r.atClick.nonOwned}) at ${r.atClick.t} ms; dialog closed at ${r.closedAt} ms (${r.closedAt - r.atClick.t} ms after Stop)`
+  );
+  console.log(
+    `kept ${r.rowsKept} = ${r.mainTableRows} rows in ${r.pane} + ${r.groupCount} below the cutoff; summary: ${r.baselineSummary}`
+  );
+  for (const [name, ok] of Object.entries(checks))
+    console.log(`${ok ? "ok  " : "FAIL"} ${name}`);
+  return {
+    checks,
+    rowsAtClick: r.atClick,
+    stoppingShownAt: stoppingShown?.t ?? null,
+    closedAt: r.closedAt,
+    stopToClosedMs: r.closedAt - r.atClick.t,
+    rowsKept: r.rowsKept,
+    mainTableRows: r.mainTableRows,
+    groupCount: r.groupCount,
+    pane: r.pane,
+    baselineSummary: r.baselineSummary,
+    messages: r.messages,
+    timeline: r.timeline,
+    consoleErrors: r.consoleErrors,
+  };
+}
 
 function finish(pass, record) {
   console.log(`${VERDICT_TAG} ${pass ? "pass" : "fail"}`);
@@ -248,63 +302,35 @@ async function main() {
     }
     const opened = await H.evaluate(send, H.activateTabExpression());
     if (opened?.error) throw new Error(opened.error);
-    const ready = await H.evaluate(
-      send,
-      `(async () => { const end = Date.now() + 60000; let b; while (!((b = document.querySelector('[data-testid="upgrades-run-button"]')) && !b.disabled) && Date.now() < end) await new Promise(r => setTimeout(r, 100)); return !!b && !b.disabled; })()`
-    );
-    if (!ready) throw new Error("the Run button never became enabled");
-
     await H.evaluate(send, installErrorHooksExpression);
-    const r = await H.evaluate(
-      send,
-      runAndStopExpression(args.rows, args.timeoutMs)
-    );
-    if (!r || r.error)
-      return finish(false, {
-        url,
-        preset,
-        ...r,
-        error: r?.error ?? "the run script returned nothing",
-      });
 
-    const stoppingShown = r.messages.find((m) =>
-      m.text.includes(texts.stopping)
+    const passes = [];
+    for (let run = 1; run <= args.runs; run++) {
+      const ready = await H.evaluate(
+        send,
+        `(async () => { const end = Date.now() + 60000; let b; while (!((b = document.querySelector('[data-testid="upgrades-run-button"]')) && !b.disabled) && Date.now() < end) await new Promise(r => setTimeout(r, 100)); return !!b && !b.disabled; })()`
+      );
+      if (!ready) throw new Error("the Run button never became enabled");
+      if (args.runs > 1) console.log(`pass ${run} of ${args.runs}`);
+      const r = await H.evaluate(
+        send,
+        runAndStopExpression(args.rows, args.timeoutMs)
+      );
+      if (!r || r.error)
+        return finish(false, {
+          url,
+          preset,
+          ...(args.runs > 1 ? { pass: run, passes } : {}),
+          ...r,
+          error: r?.error ?? "the run script returned nothing",
+        });
+      passes.push(checkPass(r, texts));
+    }
+    const pass = passes.every((p) => Object.values(p.checks).every(Boolean));
+    return finish(
+      pass,
+      args.runs === 1 ? { url, preset, ...passes[0] } : { url, preset, passes }
     );
-    const checks = {
-      stoppedPartial: new RegExp(texts.stoppedPartial).test(
-        r.baselineSummary ?? ""
-      ),
-      stoppingShownInDialog: stoppingShown !== undefined,
-      rowsKeptAtLeastNonOwnedAtClick: r.rowsKept >= r.atClick.nonOwned,
-      noErrorLine: r.errorLine === null,
-      noConsoleError: r.consoleErrors.length === 0,
-    };
-    const pass = Object.values(checks).every(Boolean);
-    console.log(
-      `rows at Stop ${r.atClick.rows} (non-owned ${r.atClick.nonOwned}) at ${r.atClick.t} ms; dialog closed at ${r.closedAt} ms (${r.closedAt - r.atClick.t} ms after Stop)`
-    );
-    console.log(
-      `kept ${r.rowsKept} = ${r.mainTableRows} rows in ${r.pane} + ${r.groupCount} below the cutoff; summary: ${r.baselineSummary}`
-    );
-    for (const [name, ok] of Object.entries(checks))
-      console.log(`${ok ? "ok  " : "FAIL"} ${name}`);
-    return finish(pass, {
-      url,
-      preset,
-      checks,
-      rowsAtClick: r.atClick,
-      stoppingShownAt: stoppingShown?.t ?? null,
-      closedAt: r.closedAt,
-      stopToClosedMs: r.closedAt - r.atClick.t,
-      rowsKept: r.rowsKept,
-      mainTableRows: r.mainTableRows,
-      groupCount: r.groupCount,
-      pane: r.pane,
-      baselineSummary: r.baselineSummary,
-      messages: r.messages,
-      timeline: r.timeline,
-      consoleErrors: r.consoleErrors,
-    });
   } finally {
     client.close();
     chrome.kill();
