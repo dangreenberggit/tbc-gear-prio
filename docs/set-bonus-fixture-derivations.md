@@ -1145,11 +1145,11 @@ package loop, and keeps the gain side only for the sets the rule keeps.
   rest are ranked by (−measure, set id), the first two kept ("top-k"),
   others kept when `measure ≥ measure_2 − √2 · σ` ("band"), else dropped
   ("outside-band").
-- **A dropped set** gets one entry, `threshold max(2, w + 1)`,
-  `packageItemIds []`, `packageDeltaDps 0`, `unmeasured "screened-out"`,
-  and no gate, package or step sim. Its rows keep `setContext`
-  (`singleBreaks`, `crossesThreshold`, `piecesAfterSwap`) and get no
-  future, so `rankableSetPotential` is 0 and `setCreditUnmeasured` false.
+- **A dropped set** gets no `setBonuses` entry (`measureSetBonusValues`
+  lists it in `setIdsNotValued`) and no gate, package or step sim. Its
+  rows keep `setContext` (`singleBreaks`, `crossesThreshold`,
+  `piecesAfterSwap`) and get no future, so `rankableSetPotential` is 0
+  and `setCreditUnmeasured` false.
 
 **511-SU — the rule alone.** σ = 2, so the band is `2√2` and rule 2's
 margin is 4. Each map is what `apply_rule` gives for the same readings:

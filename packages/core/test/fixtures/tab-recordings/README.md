@@ -59,6 +59,14 @@ not re-recorded, so they still carry keys the fork no longer writes or reads:
 the sim counters `ranking.bonusGearSims` and `ranking.setBonusOffSims`. The
 fork's fixture loader ignores keys it does not know, and no test reads these.
 
+Ticket 912 (2026-12-09) renamed one key and dropped one value, again with no
+re-record. The files still store `setBonuses[].packageItemIds` and
+`setScreen.sets[].packageItemIds`, which the fork now writes as
+`addedPieceIds`, and the `unmeasured` value `"screened-out"`, which the fork no
+longer writes or reads. Unlike the keys above, one of these has a reader:
+`fork-meta-repair.test.ts` reads the stored `setScreen.sets[].packageItemIds`
+(`:122`, `:392`).
+
 ## When a rule changes on purpose
 
 Test 536-X compares the fork's `ownSwapBreaks` with each row's saved
