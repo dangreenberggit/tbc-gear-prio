@@ -31,3 +31,7 @@ the text.
 - The export's code is unchanged: same rows, same order, same token-id merging.
 - The PR branches `upgrades-tab-pr` and `upgrades-tab-pr-clean` on
   dangreenberggit/tbc-new carry the change.
+
+Merged to `dev` 2026-12-10 in b7ffb401 (fork ca323088c on
+`feat/upgrades-tab-react`, pushed to origin), reviewed in
+`docs/reviews/fix-915-export-order.md`. The PR branches are still to do.
