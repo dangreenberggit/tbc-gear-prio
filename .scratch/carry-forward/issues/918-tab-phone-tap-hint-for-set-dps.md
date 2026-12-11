@@ -1,0 +1,60 @@
+Status: open
+Type: feature
+Origin: owner, 2026-12-10, in chat, after watching the phone clip `.scratch/pr-demo/4-mobile.mp4`: "we may need to say something on mobile, some instruction abive like tap a set dps number to see a set bonus and show some symbol or indicator on it"
+Blocks: refilming the PR media (`.scratch/pr-demo/shot-list.md`)
+Blocked by: none
+Related: 916, 917
+On hold: 2026-12-10, until the design is revised (`.scratch/stage-gate/916-phone-review-fixes/plan-918.md`) and the owner picks an option
+
+# On a phone, nothing says a set piece's DPS can be tapped
+
+On a phone, a tap on a set piece's DPS figure opens its set-bonus
+popover (`.scratch/agent-reports/2026-12-10-general-task-film-mobile-short.md`).
+Nothing on the page says so.
+
+Today the figure has a dotted underline, with "set detail" under it, on
+every screen size (`.scratch/pr-demo/set-bonus-popover.png`). The owner
+asks for an instruction above the list on phones, and a symbol or
+indicator on the figure.
+
+## Done means
+
+- On touch screens, one plain line above the list says to tap a set
+  piece's DPS to see its set bonus. It shows only when the list holds
+  such a figure.
+- That figure carries a symbol or indicator, taken from a wowsims
+  pattern where one fits (cite file:line).
+- The owner approves the line's text and the indicator before the
+  build.
+- Desktop is unchanged unless the plan says why it should change.
+
+## Noted, not in scope
+
+The film report found that tapping the Set potential box on a phone
+shows no tooltip, so the explanation of that view option cannot be
+reached on a phone. The owner has not asked about it.
+
+## Owner's answers, 2026-12-10
+
+- **On the proposed line** (`Tap a DPS number marked "set detail" to see
+  its set-bonus breakdown.`): "sure thats fine, if yhats the only thing
+  that gets a tooltip.habe a subagent look into yhis because i have a
+  feeling it might not be, which would make your understanding and
+  attempt to make text potentially super stupid".
+- **On the circled question mark** in front of the number, on touch
+  screens only: "sure, in which case that also changes the instruction
+  text". So the line points at the mark, not at "set detail".
+
+The line and the mark wait for the inventory. If other parts of the tab
+have hover content, the design changes to fit them.
+
+## Hover inventory, 2026-12-10
+
+The owner's guess was right. The set-bonus popover is not the only hover
+content in the tab, but it is the only one a tap opens on a phone. The
+Set potential label, the BiS only label, the sim-set chips, the item
+name, the source link and the star and swap buttons all show something
+on hover that a tap never shows. wowsims' own pages do nothing special
+on touch. Source: `.scratch/agent-reports/2026-12-10-general-task-tab-hover-inventory.md`.
+The first 918 build is parked, unpushed, on fork branch `hold/918-on-917`
+and main-repo branch `hold/918-harness`.

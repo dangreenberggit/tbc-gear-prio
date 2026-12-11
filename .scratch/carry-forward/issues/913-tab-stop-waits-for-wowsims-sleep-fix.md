@@ -25,3 +25,9 @@ The tab's own Stop work (563) needs no change to benefit.
   with `.scratch/stage-gate/563-stop-cancels-sims/stop-timing.mjs`.
 - If wowsims rejects or changes the fix, bring that back to the owner.
   The tab does not carry its own edit to `sim.go`.
+
+## Owner, 2026-12-10
+
+Asked "When will you open the sleep-fix PR?", the owner answered:
+"apparently never unless we do a good job with this". Nothing has been
+posted on wowsims.
