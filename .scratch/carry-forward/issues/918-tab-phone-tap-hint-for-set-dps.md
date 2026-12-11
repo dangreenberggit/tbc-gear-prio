@@ -4,7 +4,7 @@ Origin: owner, 2026-12-10, in chat, after watching the phone clip `.scratch/pr-d
 Blocks: refilming the PR media (`.scratch/pr-demo/shot-list.md`)
 Blocked by: none
 Related: 916, 917
-On hold: 2026-12-10, until the design is revised (`.scratch/stage-gate/916-phone-review-fixes/plan-918.md`) and the owner picks an option
+Plan: `.scratch/stage-gate/916-phone-review-fixes/plan-918.md` (option 2, chosen by the owner 2026-12-11)
 
 # On a phone, nothing says a set piece's DPS can be tapped
 
@@ -58,3 +58,21 @@ on hover that a tap never shows. wowsims' own pages do nothing special
 on touch. Source: `.scratch/agent-reports/2026-12-10-general-task-tab-hover-inventory.md`.
 The first 918 build is parked, unpushed, on fork branch `hold/918-on-917`
 and main-repo branch `hold/918-harness`.
+
+## Owner's choice, 2026-12-11
+
+Asked what "BiS only" is and whether it has a tooltip, the owner said of
+the proposed text `Show only items in wowsims' gear sets for {{phase}}.`:
+"your proposed text is better but too wordy (they're obviously wowsims
+and the sets are obviously gear sets, but sets also implies sets with set
+bonuses, so just gear or items). but tapping a checkbox shouldnt make a
+tooltip pop up anyway, it should check and uncheck it. maybe they can tap
+the label, thats fine."
+
+Then, to Q15 ("How far should the question mark go on a phone?"), the
+owner answered "2". Option 2 as asked: "the numbers get the mark, and so
+do "Set potential" and "BiS only", each with a mark after its label.
+Tapping a mark opens the explanation; the box and label still just tick
+and untick. A line reads `Tap a question mark on this tab to see more
+detail.` The "BiS only" explanation gets the new text above." The new
+text: `Show only best-in-slot gear for {{phase}}.`
