@@ -1,4 +1,4 @@
-Status: open
+Status: closed
 Type: feature
 Origin: owner, 2026-12-10, in chat, after watching the phone clip `.scratch/pr-demo/4-mobile.mp4`: "we may need to say something on mobile, some instruction abive like tap a set dps number to see a set bonus and show some symbol or indicator on it"
 Blocks: refilming the PR media (`.scratch/pr-demo/shot-list.md`)
@@ -56,8 +56,9 @@ Set potential label, the BiS only label, the sim-set chips, the item
 name, the source link and the star and swap buttons all show something
 on hover that a tap never shows. wowsims' own pages do nothing special
 on touch. Source: `.scratch/agent-reports/2026-12-10-general-task-tab-hover-inventory.md`.
-The first 918 build is parked, unpushed, on fork branch `hold/918-on-917`
-and main-repo branch `hold/918-harness`.
+The first 918 build was parked, unpushed, on fork branch `hold/918-on-917`
+(7d18a6349) and main-repo branch `hold/918-harness` (3d401ed8). Both were
+deleted on 2026-12-11, after this ticket merged.
 
 ## Owner's choice, 2026-12-11
 
@@ -76,3 +77,15 @@ Tapping a mark opens the explanation; the box and label still just tick
 and untick. A line reads `Tap a question mark on this tab to see more
 detail.` The "BiS only" explanation gets the new text above." The new
 text: `Show only best-in-slot gear for {{phase}}.`
+
+Closed 2026-12-11: merged to `dev` in 0436e1ae (fork 98a2ae7c1 on
+`feat/upgrades-tab-react`, pushed to origin), reviewed in
+`docs/reviews/fix-918-tap-marks.md`. On touch screens a circled question
+mark sits before each set-detail figure and after "Set potential" and
+"BiS only", and a line reads `Tap a question mark on this tab to see more
+detail.`; tapping a view-option mark opens its explanation without ticking
+the box. On every screen, the "BiS only" explanation now reads `Show only
+best-in-slot gear for {{phase}}.`; nothing else changed without touch. Captures at 1280 and 390, with and without
+touch, are in `.scratch/stage-gate/916-phone-review-fixes/visual/918-tap-marks/`.
+
+Verified by: tbc-new-fork@98a2ae7c1; `docs/reviews/fix-918-tap-marks.md`
