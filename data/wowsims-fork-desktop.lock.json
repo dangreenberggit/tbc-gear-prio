@@ -1,5 +1,5 @@
 {
-  "forkCommit": "bb66f5818ee62568394bfa1ca66f8963ac224f09",
+  "forkCommit": "98a2ae7c1886bccc015158dbd7fe0a6012779695",
   "goldensDigest": "f5507bf822b7d41a1015095d70ee1af25ddb1f8ead0bf596fbc0f3e1a21dd3cb",
   "specs": [
     "ret",
@@ -8,6 +8,6 @@
     "enh"
   ],
   "cpuCount": 20,
-  "passedAt": "2026-12-11T02:50:51+00:00",
+  "passedAt": "2026-12-11T17:29:04+00:00",
   "_comment": "Written by scripts/check_desktop_tab.py after a green default run (every gated spec, built, clean fork): forkCommit is the last fork commit the desktop gate passed at, and goldensDigest is goldens_digest over the goldens it passed against. After a red run, the gate prints whether this commit passed with today's goldens. Commit it with the re-pin, as the layout lock is."
 }

@@ -14,13 +14,17 @@
 //                 "post-run" (a made-up fixture loaded, no sim);
 //   fixture:      post-run only: a name in TBC_TAB_FIXTURE_DIR, or a .json path;
 //   widths:       number[];
-//   interactions: [ {click: sel} | {hover: sel} | {wait: ms} | {snapshot: label} ]
-//                 in order. A click or hover acts on the first VISIBLE match
+//   touch:        boolean, default false: true emulates a touch screen
+//                 (Emulation.setTouchEmulationEnabled) before the page loads;
+//   interactions: [ {click: sel} | {hover: sel} | {tap: sel} | {wait: ms} | {snapshot: label} ]
+//                 in order. A tap needs `touch: true`: it sends a touchStart
+//                 and, 110 ms later, a touchEnd at the target's center.
+//                 A click, hover or tap acts on the first VISIBLE match
 //                 (a hidden sub-tab pane holds copies of most elements),
 //                 scrolled to the center first. A hover moves the mouse away and
 //                 then onto the target, two mouseMoved events, and waits for
 //                 the popup (stage 558-p2 amendment A-K3-hover). `optional: true`
-//                 on a click or hover skips it when no match is visible
+//                 on a click, hover or tap skips it when no match is visible
 //                 (the settings summary button exists only below xl). A snapshot
 //                 reads every fact at that point into facts.steps.<label>;
 //   pane:         boolean, default true: clip the tab first (its root's
@@ -149,7 +153,7 @@ async function interact(send, step, specs, steps, errors) {
     await H.sleep(step.wait);
     return;
   }
-  const sel = step.click ?? step.hover;
+  const sel = step.click ?? step.hover ?? step.tap;
   if (!sel) {
     errors.push(`unknown interaction: ${JSON.stringify(step)}`);
     return;
@@ -169,6 +173,19 @@ async function interact(send, step, specs, steps, errors) {
       y: at.y,
     });
     await H.sleep(700);
+    return;
+  }
+  if (step.tap) {
+    await send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: at.x, y: at.y }],
+    });
+    await H.sleep(110);
+    await send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await H.sleep(400);
     return;
   }
   await send("Input.dispatchMouseEvent", {
@@ -247,6 +264,11 @@ const setViewport = async (send, width, height) => {
 
 async function openPage(send, base, entry, width) {
   await setViewport(send, width, HEIGHT);
+  if (entry.touch)
+    await send("Emulation.setTouchEmulationEnabled", {
+      enabled: true,
+      maxTouchPoints: 1,
+    });
   if (entry.state === "post-run") {
     if (!entry.fixture)
       return "a post-run entry needs a fixture (this script runs no sim)";
