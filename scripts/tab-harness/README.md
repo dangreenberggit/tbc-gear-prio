@@ -25,7 +25,7 @@ directory.
   `PAGE_PATH_BY_SPEC` has no fixture that was measured (`page-coverage.mjs`);
   `--fixture <name-or-path>` renders one file only. A vitest test,
   `packages/core/test/fork-spec-pages.test.ts`, asks the fork's tab code
-  (`specIdFor` in `run.ts`) which specs it ranks and fails when one has no
+  (`specIdFor` in `spec_id.ts`) which specs it ranks and fails when one has no
   page in `PAGE_PATH_BY_SPEC`.
 - `tab_fixtures.mjs` and `vite.config.mjs`: the dev server's fixture index and
   autoload, added to upstream's Vite config without editing it.

@@ -1,7 +1,7 @@
 /**
  * Every spec the fork's Upgrades tab ranks has a page in the layout gate's
  * PAGE_PATH_BY_SPEC, so no ranked spec goes without a page the gate measures
- * (ticket 801). The test asks the tab's own `specIdFor` (`model/run.ts`) for
+ * (ticket 801). The test asks the tab's own `specIdFor` (`model/spec_id.ts`) for
  * every proto `Spec`, so the answer is the tab's, not a reading of its source.
  *
  * The fork is gitignored (`vendor/`), so the suite skips when it is absent.
@@ -31,7 +31,7 @@ describe.skipIf(!forkPresent)("spec pages for the fork's ranked specs", () => {
     )) as { PAGE_PATH_BY_SPEC: Record<string, string> });
     const { specIdFor } = await importForkUpgrades<{
       specIdFor: (spec: number) => string | undefined;
-    }>("run.ts");
+    }>("spec_id.ts");
     const { Spec } = (await import(
       pathToFileURL(join(forkRoot, "ui/generated/proto/common.ts")).href
     )) as { Spec: Record<string, string | number> };

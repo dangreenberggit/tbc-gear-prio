@@ -43,3 +43,13 @@ Fork `2ea48446c` (branch `feat/engine-cleanup-step1`) moved
 `ui/features/upgrades/testing/recorded_gear_source.ts`. Its bare `Error` is
 now at `recorded_gear_source.ts:29`, in test code only. At fork `47d299441`
 the fork's `RankErrorKind` is at `engine/rank-types.ts:111`.
+
+### 2026-12-13 — the fork's list is now clean
+
+Branch `fix/hide-upgrades-tab-on-tanks` (fork `dde6ee222`) removes
+`not-implemented`, the last of the four kinds, from the fork's
+`RankErrorKind` in `engine/rank-types.ts`: the Upgrades tab is now hidden
+on pages whose spec it does not rank, so nothing threw it. The fork's bare
+`Error` is only in test code (`testing/recorded_gear_source.ts:9`). Still
+open for this repo's `packages/core/src/rank.ts:206`, which keeps
+`character-not-found`, `gear-unreadable` and the others.
