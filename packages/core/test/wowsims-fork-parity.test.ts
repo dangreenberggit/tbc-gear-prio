@@ -70,7 +70,10 @@ import {
 } from "../src/seams/sim-runner.js";
 import { MemoryStore } from "../src/seams/store.js";
 import { mapWclGearToSim, SIM_ORDER, type WclGearEntry } from "../src/slots.js";
-import { tracedRank } from "./fork-engine-harness.js";
+import {
+  installForkBrowserGlobals,
+  tracedRank,
+} from "./fork-engine-harness.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const forkRoot = join(root, "vendor/tbc-new-fork");
@@ -727,26 +730,12 @@ async function loadForkEngine() {
   // ReferenceError/resolution-error. A fake `Database` sidesteps both
   // without needing the fork's Vite pipeline in this repo's test runner.
   //
-  // `enchants.ts` (this port's own bridge to the fork's upstream
-  // `enchantAppliesToItem`, see its doc comment) imports
-  // `proto_utils/utils.ts` directly — a second, independent path to the
-  // same `constants/other.ts` module-scope `window.location` read, not
-  // reachable through `database.ts` at all. A one-field stub is the
-  // cheapest fix and is not a fake: this is exactly the `window` a real
-  // page supplies, just not fetched through a browser here.
-  // `player_specs/druid.ts` (reached transitively through
-  // `proto_utils/utils.ts`'s module-scope `getSpecSiteUrl` static
-  // initializers) additionally needs `protocol`/`host` to build a `new
-  // URL(...)` — same reasoning as above, filled in as the errors named
-  // them rather than guessed at up front.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (globalThis as any).window ??= {
-    location: {
-      pathname: "/tbc/",
-      protocol: "https:",
-      host: "localhost",
-    },
-  };
+  // The engine's import graph also reads browser globals while loading:
+  // `constants/other.ts` reads `window.location`, and `pool.ts` reaches the
+  // spec registry (for `canDualWield`) and through it the i18n setup, which
+  // touches `document` and `localStorage`. The harness's stubs stand in for
+  // the browser a real page supplies.
+  installForkBrowserGlobals();
   const dbJson = buildForkDatabaseJson();
   const { UIDatabase } = await import(
     pathToFileURL(join(forkProtoDir, "ui.ts")).href

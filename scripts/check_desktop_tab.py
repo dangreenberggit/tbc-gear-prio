@@ -148,8 +148,8 @@ class GatedRun:
     preset: str
     expected_eligible: int
     pool_cap: int
-    # The worn-gear hand rule's counts, which the pool fixture does not apply:
-    # expected_eligible is the fixture's exclude size less these two
+    # The worn-gear hand rule's counts, which the pool cells do not apply:
+    # expected_eligible is the cell's exclude size less these two
     # (check_desktop_tab_verdict.py pool_count_problems checks it).
     hand_rule_off_hand_only: int
     hand_rule_one_handers: int
@@ -162,7 +162,7 @@ class GatedRun:
 # The one source for each gated spec's page, start preset and pinned counts;
 # data/desktop-gate/README.md points here. Keys are (spec, phase), where spec
 # is the fork's spec id (model/engine/types.ts SpecId), which the pool
-# fixture's cell names also use ("enh-p4"). Every count is derived or
+# cells' names also use ("enh-p4"). Every count is derived or
 # measured, never copied from the run it checks; the comment above each entry
 # says how. If a run reads another number, explain the filter responsible
 # before changing it; a change to the pool rule, the hand rule, the EP order,
@@ -170,28 +170,30 @@ class GatedRun:
 #
 # expected_eligible and pool_cap. Since ticket 505 the tab builds each pool at
 # run time from the wowsims db (<fork>/ui/features/upgrades/model/
-# pool_source.ts, ADR-0038). The fork's model/pool_source.cells.fixture.json
-# pins two sizes per cell, which pool_source.test.ts checks against db.json:
-# include, the whole pool, and exclude, the pool less the items that drop only
-# in heroic five-man dungeons. docs/fork-provenance/data.md names the script
-# that measured them. The pool holds the include items, but the Sources
+# pool_source.ts, ADR-0038). data/desktop-gate/pool-cells.json pins two sizes
+# per gated cell, which packages/core/test/desktop-gate-pool-cells.test.ts
+# checks against the fork's pool: include, the whole pool, and exclude, the
+# pool less the items that drop only in heroic five-man dungeons. They come
+# from the fork's pool_source.cells.fixture.json, removed from the fork on
+# 2026-12-13; docs/fork-provenance/data.md names the script that
+# measured them. The pool holds the include items, but the Sources
 # dialog's "Heroic dungeon" entry starts unticked (model/settings_pool.ts
 # DEFAULT_OFF_SOURCE_KEYS), and the eligible count beside Run applies that
 # exclusion (hooks/useUpgradesSettings.ts effectiveExcludedSources), which
 # leaves the exclude pool. pool_cap is the
 # include size, the upper bound with every source ticked. The count then
-# applies the worn-gear hand rule the fixture does not (hand_rule_off_hand_only
+# applies the worn-gear hand rule the cells do not (hand_rule_off_hand_only
 # and hand_rule_one_handers): while the main hand is a two-hander it leaves out
 # the off-hand-only items and the one-handed weapons, as a run does
 # (model/settings_pool.ts eligibleCount, model/engine/rank-setup.ts). The rule came in with fork commits 213fc11db
 # (off-hand) and 5ec8def25 (one-handers). The off-hand and one-hander counts
-# come from listing each exclude pool (model/pool_source.test.ts
-# excludePoolOf(spec, 4), whose size the fixture pins) and reading each weapon's handType
+# come from listing each exclude pool (the fork's testing/db_pool.ts
+# dbPoolFor(spec, 4) less the heroic-only items, whose size the cell pins) and reading each weapon's handType
 # in db.json. No pool holds a Kael'thas legendary, which the count also leaves
 # out (engine/kael-temp.ts). pnpm verify checks pool_cap and expected_eligible
-# against the pinned fork's fixture (check_desktop_tab_verdict.py
-# pool_count_problems, ticket 884), so a fork change that moves a cell fails
-# verify, not the next hand run.
+# against the pool cells (check_desktop_tab_verdict.py pool_count_problems,
+# ticket 884), and the cells against the fork's pool, so a fork change that
+# moves a cell fails verify, not the next hand run.
 #
 # capped_rows: the measured row count of a capped run, per cap: the rows the
 # Upgrades list pane shows. Since fork b71e25086 the cap sims the first N
@@ -210,19 +212,19 @@ class GatedRun:
 # derived from the pinned eligible count, so a pool change that touches no
 # worn item (such as fork 690fcdeb5) needs no new uncapped run. Neither the
 # harness readback (presetWorn holds names, not pool membership) nor the pool
-# fixture (sizes only) gives the worn-in-pool count, so it is pinned: each
+# cells (sizes only) gives the worn-in-pool count, so it is pinned: each
 # value counts the start preset's distinct item ids
 # (model/pool_source.presets.fixture.json) that are in the eligible pool
-# (pool_source.test.ts excludePoolOf(spec, 4) less the hand rule), measured at fork
+# (the exclude pool less the hand rule), measured at fork
 # 1410a775e by a vitest probe in the main checkout (gitignored:
 # .scratch/desktop-gate/worn-in-pool-probe/). The owner's uncapped runs of
 # 2026-11-07 at fork c9bb0acd3 agree for the two specs run: enh 1024 rows of
 # 1039, rogue 809 of 826 (ticket 854). A change to a start preset or to which
 # worn items the pool holds must re-measure it.
 GATED: dict[tuple[str, int], GatedRun] = {
-    # Pool: fixture "ret-p4", exclude 1116, include 1173. The 1116 is
+    # Pool: cell "ret-p4", exclude 1116, include 1173. The 1116 is
     # 1121 - 7 + 4 - 2: the current db.json replaced the old Hallow's End item
-    # ids (the fixture's _comment lists them), and fork 690fcdeb5 (ticket 753)
+    # ids (docs/fork-provenance/data.md quotes the list), and fork 690fcdeb5 (ticket 753)
     # keeps one id of each db.json twin, which drops 28379 and 28380 from
     # every cell. "P3" wears 32332 Torch of the Damned, a two-hander: 1116 -
     # 30 off-hand-only (fork 213fc11db) - 74 one-handers (fork 5ec8def25) =
@@ -246,7 +248,7 @@ GATED: dict[tuple[str, int], GatedRun] = {
     # Mage's phase-3 tab also has "Arcane - Sword"; the staff is kept because a
     # worn two-hander is what makes the tab hold out a caster's off-hand items
     # and one-handers (ticket 700).
-    # Pool: fixture "mage-p4", exclude 608, include 638 (2 fewer each since
+    # Pool: cell "mage-p4", exclude 608, include 638 (2 fewer each since
     # fork 690fcdeb5, as ret's). "Arcane - Staff" wears 32374 Zhar'doom,
     # Greatstaff of the Devourer, a two-hander: 608 - 31 off-hand-only - 63
     # one-handers = 514.
@@ -265,7 +267,7 @@ GATED: dict[tuple[str, int], GatedRun] = {
         capped_rows={40: 40},
         worn_in_pool=16,  # all 16 worn ids
     ),
-    # Pool: fixture "rogue-p4", exclude 824, include 865 (2 fewer each since
+    # Pool: cell "rogue-p4", exclude 824, include 865 (2 fewer each since
     # fork 690fcdeb5, as ret's). "P3 Swords" wears 32837 and 32838 Warglaive
     # of Azzinoth in the two hands, so the hand rule removes nothing: 824.
     # Rows at cap 40: 40, measured as mage's at fork b71e25086 (rowCount=40,
@@ -282,7 +284,7 @@ GATED: dict[tuple[str, int], GatedRun] = {
         capped_rows={40: 40},
         worn_in_pool=17,  # all 17 worn ids
     ),
-    # Pool: fixture "enh-p4", exclude 1037, include 1090 (2 fewer each since
+    # Pool: cell "enh-p4", exclude 1037, include 1090 (2 fewer each since
     # fork 690fcdeb5, as ret's). "P3 Preset" wears two 32262 Syphon of the
     # Nathrezim, one-handers: 1037.
     # Rows at cap 40, measured as mage's: of 16 distinct worn ids (32262 is

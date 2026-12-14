@@ -25,9 +25,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import check_desktop_tab as g  # noqa: E402
 import go_env  # noqa: E402
-from _fork_gate import ForkGateError, require_pinned_fork  # noqa: E402
 
-POOL_FIXTURE = g.FORK_ROOT / "ui/features/upgrades/model/pool_source.cells.fixture.json"
+POOL_CELLS = g.GOLDEN_DIR / "pool-cells.json"
 
 # GOFLAGS the caller has -> GOFLAGS the build gets (ticket 856)
 GOFLAGS_CASES = [
@@ -161,7 +160,7 @@ def table_problems() -> list[str]:
 
 
 def pool_count_problems(cells: dict) -> list[str]:
-    """Each gated spec's pool_cap is its fixture cell's include size, and its
+    """Each gated spec's pool_cap is its cell's include size, and its
     expected_eligible is the exclude size less the hand-rule counts (ticket
     884: a fork change moved every cell and the pins went stale unseen)."""
     problems = []
@@ -170,47 +169,38 @@ def pool_count_problems(cells: dict) -> list[str]:
         name = f"{spec}-p{g.DESKTOP_PHASE}"
         cell = cells.get(name)
         if not isinstance(cell, dict):
-            problems.append(f"{spec}: the pool fixture has no cell {name}")
+            problems.append(f"{spec}: the pool cells have no cell {name}")
             continue
         if run.pool_cap != cell.get("include"):
-            problems.append(f"{spec}: pool_cap {run.pool_cap}, fixture {name} "
+            problems.append(f"{spec}: pool_cap {run.pool_cap}, cell {name} "
                             f"include {cell.get('include')}")
         exclude = cell.get("exclude")
         want = (exclude - run.hand_rule_off_hand_only - run.hand_rule_one_handers
                 if isinstance(exclude, int) else None)
         if run.expected_eligible != want:
             problems.append(
-                f"{spec}: expected_eligible {run.expected_eligible}, fixture "
+                f"{spec}: expected_eligible {run.expected_eligible}, cell "
                 f"{name} exclude {exclude} - {run.hand_rule_off_hand_only} "
                 f"off-hand-only - {run.hand_rule_one_handers} one-handers = {want}")
     return problems
 
 
-def fixture_problems() -> list[str]:
-    """pool_count_problems against the pinned fork's pool fixture, and a
-    check that it reports a cell one off. Skips, as the other fork gates do
-    (_fork_gate.py), when the fork clone is absent."""
-    check = "desktop-gate pool fixture check"
-    if not g.FORK_ROOT.is_dir():
-        print(f"{check}: skipped -- vendor/tbc-new-fork is absent (it is "
-              "gitignored, so a fresh clone has none). Clone the fork to check "
-              "GATED's pool counts against its pool fixture.")
-        return []
+def pool_cells_problems() -> list[str]:
+    """pool_count_problems against data/desktop-gate/pool-cells.json, whose
+    sizes packages/core/test/desktop-gate-pool-cells.test.ts checks against
+    the fork's pool, and a check that it reports a cell one off."""
+    check = "desktop-gate pool cells check"
     try:
-        require_pinned_fork(check, g.FORK_ROOT)
-    except ForkGateError as exc:
-        return [exc.message]
-    try:
-        cells = json.loads(POOL_FIXTURE.read_text(encoding="utf-8"))["cells"]
+        cells = json.loads(POOL_CELLS.read_text(encoding="utf-8"))["cells"]
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        return [f"{check}: could not read cells from {POOL_FIXTURE}: {exc}"]
+        return [f"{check}: could not read cells from {POOL_CELLS}: {exc}"]
     return cells_problems(cells)
 
 
 def cells_problems(cells: dict) -> list[str]:
-    """pool_count_problems on the fixture's cells, plus a check that it
-    reports the first gated spec's cell one off."""
-    check = "desktop-gate pool fixture check"
+    """pool_count_problems on the cells, plus a check that it reports the
+    first gated spec's cell one off."""
+    check = "desktop-gate pool cells check"
     problems = pool_count_problems(cells)
     # The one-off self-test needs a whole cell; a missing or broken cell is
     # already a problem above.
@@ -226,7 +216,7 @@ def cells_problems(cells: dict) -> list[str]:
 
 
 def missing_cell_problems() -> list[str]:
-    """A fixture without a gated spec's cell is reported, not a crash."""
+    """Cells without a gated spec's cell are reported, not a crash."""
     spec = g.gated_specs(g.DESKTOP_PHASE)[0]
     name = f"{spec}-p{g.DESKTOP_PHASE}"
     try:
@@ -713,7 +703,7 @@ def main() -> int:
         f"overall_rc({rcs}) gave {got}, want {want}"
         for rcs, want in OVERALL_CASES
         if (got := g.overall_rc(rcs)) != want
-    ] + table_problems() + fixture_problems() + missing_cell_problems() + harness_problems() \
+    ] + table_problems() + pool_cells_problems() + missing_cell_problems() + harness_problems() \
         + assertion_problems() + full_problems() + build_env_problems()
     spec_problems, spec_cases = check_spec_problems()
     problems += spec_problems

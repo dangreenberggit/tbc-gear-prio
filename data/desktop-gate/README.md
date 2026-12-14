@@ -4,7 +4,9 @@
 of the upgrades tab on the desktop (HTTP) transport, one file per gated spec.
 The run passed checks (a)-(f); the file does not say its ranking is right (see
 "Known defects of a golden" below). Check (h) of `scripts/check_desktop_tab.py`
-compares each spec's run against its file.
+compares each spec's run against its file. `pool-cells.json` holds each gated
+spec's pool sizes, from which `GATED` derives its eligible counts
+(`scripts/check_desktop_tab.py`, the comment above `GATED`).
 
 ## Which runs are gated: four specs at phase 4, cap 40
 
@@ -164,7 +166,7 @@ intended ranking change. For each such spec:
    If it refuses to write because check (e) fails on a count the change is
    meant to move, update that spec's `GATED` entry and the comment above it
    in `scripts/check_desktop_tab.py`, then run step 1 again. Derive
-   `expected_eligible` and `pool_cap` from the pool fixture as the comment
+   `expected_eligible` and `pool_cap` from `pool-cells.json` as the comment
    above `GATED` says; never copy them from the run, which would test the
    code against itself. `capped_rows` is measured on the desktop binary: the
    refused run's (e) line prints its `rowCount`. Explain in the comment why

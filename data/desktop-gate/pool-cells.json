@@ -1,0 +1,20 @@
+{
+  "cells": {
+    "ret-p4": {
+      "exclude": 1116,
+      "include": 1173
+    },
+    "mage-p4": {
+      "exclude": 608,
+      "include": 638
+    },
+    "rogue-p4": {
+      "exclude": 824,
+      "include": 865
+    },
+    "enh-p4": {
+      "exclude": 1037,
+      "include": 1090
+    }
+  }
+}

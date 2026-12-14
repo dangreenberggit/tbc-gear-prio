@@ -957,7 +957,12 @@ and the Sources dialog's "Heroic dungeon" entry starts unticked
 (`model/settings_pool.ts` `DEFAULT_OFF_SOURCE_KEYS`). Each cell's `include`
 size is the whole pool, and its `exclude` size is that pool less the items
 that drop only in heroic five-man dungeons, which is what a run ranks until
-the player ticks that entry. `model/pool_source.test.ts` checks both sizes.
+the player ticks that entry. `model/pool_source.test.ts` checked both sizes
+until 2026-12-13, when the fork dropped the fixture and those checks at the
+owner's request. The four cells the desktop gate derives its eligible
+counts from moved to `data/desktop-gate/pool-cells.json`, which
+`packages/core/test/desktop-gate-pool-cells.test.ts` checks against the
+fork's pool.
 
 ## Eight unused EP-weight copies removed, 2026-12-01
 
