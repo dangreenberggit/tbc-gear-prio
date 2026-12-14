@@ -60,6 +60,49 @@ if (
   );
 }
 
+/**
+ * Stands in for the browser globals the fork reads while its modules load:
+ * `window.location`, the `document` the i18n setup touches, and `localStorage`.
+ */
+export function installForkBrowserGlobals(): void {
+  const g = globalThis as Record<string, unknown>;
+  g.window = {
+    location: {
+      pathname: "/tbc/feral_druid/",
+      href: "http://localhost/tbc/feral_druid/",
+      protocol: "http:",
+      host: "localhost",
+      hostname: "localhost",
+      origin: "http://localhost",
+      search: "",
+      hash: "",
+    },
+    addEventListener: () => {},
+    matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+  };
+  g.document = {
+    addEventListener: () => {},
+    createElement: () => ({
+      style: {},
+      setAttribute: () => {},
+      appendChild: () => {},
+    }),
+    documentElement: {
+      style: {},
+      classList: { add: () => {}, remove: () => {} },
+    },
+    body: { appendChild: () => {} },
+    querySelector: () => null,
+  };
+  g.localStorage = {
+    getItem: () => null,
+    setItem: () => {},
+    removeItem: () => {},
+  };
+  // `navigator` is deliberately left alone: Node 22 defines it as a
+  // getter-only global, and assigning to it throws.
+}
+
 let loaded: Promise<void> | undefined;
 
 /**
@@ -84,41 +127,7 @@ export async function loadForkEngineEnvironment(): Promise<void> {
       return { json: async () => dbJson };
     };
 
-    g.window = {
-      location: {
-        pathname: "/tbc/feral_druid/",
-        href: "http://localhost/tbc/feral_druid/",
-        protocol: "http:",
-        host: "localhost",
-        hostname: "localhost",
-        origin: "http://localhost",
-        search: "",
-        hash: "",
-      },
-      addEventListener: () => {},
-      matchMedia: () => ({ matches: false, addEventListener: () => {} }),
-    };
-    g.document = {
-      addEventListener: () => {},
-      createElement: () => ({
-        style: {},
-        setAttribute: () => {},
-        appendChild: () => {},
-      }),
-      documentElement: {
-        style: {},
-        classList: { add: () => {}, remove: () => {} },
-      },
-      body: { appendChild: () => {} },
-      querySelector: () => null,
-    };
-    g.localStorage = {
-      getItem: () => null,
-      setItem: () => {},
-      removeItem: () => {},
-    };
-    // `navigator` is deliberately left alone: Node 22 defines it as a
-    // getter-only global, and assigning to it throws.
+    installForkBrowserGlobals();
 
     const database = (await import(
       pathToFileURL(join(forkRoot, "ui/sim/proto/database.ts")).href

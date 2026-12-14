@@ -359,8 +359,8 @@ type _SimSlotNameKeepsRings = Assert<Extends<"finger2", SimSlotName>>;
 /**
  * Specs that can put a one-handed *weapon* in the off hand.
  *
- * This mirrors wowsims' per-spec `canDualWield` flag, and the fork pins the two
- * together with a test (`dual_wield_specs.test.ts`). Membership is about what
+ * This mirrors wowsims' per-spec `canDualWield` flag by hand; the fork's
+ * engine reads the flag itself. Membership is about what
  * the spec *can* equip, not what its BiS set happens to use: a hunter or an
  * enhancement shaman may be playing a two-hander build this week, and the
  * per-item hand-type filter below decides whether any given item fits.
